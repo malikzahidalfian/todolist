@@ -1,5 +1,5 @@
 // Service Worker for To Do List & Target Kerja PWA
-const CACHE_NAME = 'todolist-pwa-v1';
+const CACHE_NAME = 'todolist-pwa-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

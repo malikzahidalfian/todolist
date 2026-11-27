@@ -1792,7 +1792,7 @@
       ? `<span class="streak-pill" title="${item.streak} hari berturut-turut selesai!">🔥 ${item.streak} hari</span>` 
       : '';
 
-    // Subtasks calculation for general tasks (Hanya tampil jika ada subtask atau sedang dibuka)
+    // Subtasks calculation for general tasks (Default Tertutup / Collapsed Dropdown)
     let subtasksHtml = '';
     if (item.type === 'general') {
       const subtasks = Array.isArray(item.subtasks) ? item.subtasks : [];
@@ -1801,62 +1801,60 @@
       const pct = totalSub > 0 ? Math.round((doneSub / totalSub) * 100) : (item.completed ? 100 : 0);
       const isOpen = openSubtaskIds.has(String(item.id));
 
-      if (totalSub > 0 || isOpen) {
-        const subtaskListItems = subtasks.map(s => `
-          <div class="subtask-item">
-            <input 
-              type="checkbox" 
-              class="subtask-checkbox" 
-              ${s.completed ? 'checked' : ''} 
-              data-action="toggle-subtask" 
-              data-task-id="${item.id}" 
-              data-subtask-id="${s.id}"
-            >
-            <span class="subtask-title ${s.completed ? 'completed' : ''}">${esc(s.title)}</span>
-            <button 
-              type="button" 
-              class="btn-subtask-del" 
-              data-action="delete-subtask" 
-              data-task-id="${item.id}" 
-              data-subtask-id="${s.id}" 
-              title="Hapus sub-tugas"
-            >&times;</button>
-          </div>
-        `).join('');
+      const subtaskListItems = subtasks.map(s => `
+        <div class="subtask-item">
+          <input 
+            type="checkbox" 
+            class="subtask-checkbox" 
+            ${s.completed ? 'checked' : ''} 
+            data-action="toggle-subtask" 
+            data-task-id="${item.id}" 
+            data-subtask-id="${s.id}"
+          >
+          <span class="subtask-title ${s.completed ? 'completed' : ''}">${esc(s.title)}</span>
+          <button 
+            type="button" 
+            class="btn-subtask-del" 
+            data-action="delete-subtask" 
+            data-task-id="${item.id}" 
+            data-subtask-id="${s.id}" 
+            title="Hapus sub-tugas"
+          >&times;</button>
+        </div>
+      `).join('');
 
-        subtasksHtml = `
-          <div class="subtask-section subtask-dropdown-container ${isOpen ? 'is-open' : 'is-closed'}">
-            <button 
-              type="button" 
-              class="subtask-dropdown-toggle" 
-              data-action="toggle-subtask-dropdown" 
-              data-task-id="${item.id}"
-              title="Klik untuk membuka / menutup sub-jobdesk"
-              aria-expanded="${isOpen}"
-            >
-              <span class="subtask-toggle-left">
-                <span class="subtask-toggle-arrow ${isOpen ? 'open' : ''}">${isOpen ? '▼' : '▶'}</span>
-                <span class="subtask-toggle-label">Sub-jobdesk ${totalSub > 0 ? `(${doneSub}/${totalSub})` : ''}</span>
-              </span>
-              <span class="badge-progress ${pct === 100 ? 'done' : ''}">${pct}% Selesai</span>
-            </button>
-            <div class="subtask-dropdown-body" style="${isOpen ? 'display: block;' : 'display: none;'}">
-              ${totalSub > 0 ? `
-                <div class="subtask-progress-bar">
-                  <div class="subtask-progress-fill ${pct === 100 ? 'done' : ''}" style="width: ${pct}%;"></div>
-                </div>
-                <div class="subtask-list">${subtaskListItems}</div>
-              ` : `
-                <div class="subtask-list subtask-empty-hint">Belum ada sub-jobdesk. Tambahkan rincian di bawah:</div>
-              `}
-              <div class="subtask-add-row">
-                <input type="text" class="input-subtask" placeholder="＋ Tambah sub-jobdesk..." data-task-id="${item.id}" maxlength="150">
-                <button type="button" class="btn btn-secondary btn-xs btn-add-subtask" data-task-id="${item.id}">Tambah</button>
+      subtasksHtml = `
+        <div class="subtask-section subtask-dropdown-container ${isOpen ? 'is-open' : 'is-closed'}">
+          <button 
+            type="button" 
+            class="subtask-dropdown-toggle" 
+            data-action="toggle-subtask-dropdown" 
+            data-task-id="${item.id}"
+            title="Klik untuk membuka / menutup sub-jobdesk"
+            aria-expanded="${isOpen}"
+          >
+            <span class="subtask-toggle-left">
+              <span class="subtask-toggle-arrow ${isOpen ? 'open' : ''}">${isOpen ? '▼' : '▶'}</span>
+              <span class="subtask-toggle-label">Sub-jobdesk ${totalSub > 0 ? `(${doneSub}/${totalSub})` : ''}</span>
+            </span>
+            <span class="badge-progress ${pct === 100 ? 'done' : ''}">${pct}% Selesai</span>
+          </button>
+          <div class="subtask-dropdown-body" style="${isOpen ? 'display: block;' : 'display: none;'}">
+            ${totalSub > 0 ? `
+              <div class="subtask-progress-bar">
+                <div class="subtask-progress-fill ${pct === 100 ? 'done' : ''}" style="width: ${pct}%;"></div>
               </div>
+              <div class="subtask-list">${subtaskListItems}</div>
+            ` : `
+              <div class="subtask-list subtask-empty-hint">Belum ada sub-jobdesk. Tambahkan rincian di bawah:</div>
+            `}
+            <div class="subtask-add-row">
+              <input type="text" class="input-subtask" placeholder="＋ Tambah sub-jobdesk..." data-task-id="${item.id}" maxlength="150">
+              <button type="button" class="btn btn-secondary btn-xs btn-add-subtask" data-task-id="${item.id}">Tambah</button>
             </div>
           </div>
-        `;
-      }
+        </div>
+      `;
     }
 
     const metaParts = [streakHtml].filter(Boolean);
