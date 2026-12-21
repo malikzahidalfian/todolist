@@ -4112,3 +4112,257 @@ body.light-theme #mobile-category-tabs .cat-tab {
     padding: 6px 6px calc(80px + env(safe-area-inset-bottom, 16px)) !important;
   }
 }
+
+/* ========================================================= */
+/* CLEAN & CALM UI OVERHAUL (SIMPEL, LEGA, ENAK DIBACA)      */
+/* ========================================================= */
+
+/* 1. Latar & permukaan lebih tenang, kurangi shadow berlebihan */
+body {
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+}
+
+.app-sidebar {
+  border-right: 1px solid var(--panel-border);
+  box-shadow: none;
+}
+
+.sidebar-nav-item {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+.sidebar-nav-item .nav-desc {
+  font-size: 0.78rem;
+  opacity: 0.65;
+  margin-top: 1px;
+}
+
+.sidebar-nav-item.active {
+  box-shadow: none;
+}
+
+/* 2. Top Navbar lebih bersih & tidak penuh */
+.top-navbar {
+  padding: 12px 24px;
+  backdrop-filter: blur(12px);
+  box-shadow: none;
+}
+
+.page-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin-top: 2px;
+}
+
+.pages-wrapper {
+  padding: 20px 24px 36px;
+  gap: 18px;
+  max-width: 1280px;
+}
+
+/* 3. Panel & Kotak Kategori lebih ramping (hilangkan kotak-dalam-kotak) */
+.panel,
+.category-section {
+  box-shadow: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+}
+
+.category-section {
+  padding: 12px 16px;
+  background: var(--panel-bg);
+}
+
+.cat-groups-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cat-group-card {
+  background: transparent !important;
+  border: none !important;
+  padding: 4px 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.cat-group-card + .cat-group-card {
+  border-top: 1px dashed var(--panel-border) !important;
+  padding-top: 8px !important;
+}
+
+.cat-group-header {
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.cat-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  box-shadow: none !important;
+}
+
+.cat-tab.active {
+  font-weight: 700;
+}
+
+.cat-tab .btn-del-cat {
+  opacity: 0;
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  transition: opacity 0.15s ease, width 0.15s ease, margin 0.15s ease;
+}
+
+.cat-tab:hover .btn-del-cat,
+.cat-tab.active .btn-del-cat {
+  opacity: 0.75;
+  width: 18px;
+  margin-left: 4px;
+}
+
+/* 4. Search Bar & Section Header lebih minimalis */
+.search-box input,
+#input-search {
+  border-radius: 12px;
+  padding: 10px 14px 10px 36px;
+  font-size: 0.96rem;
+}
+
+.todo-group-header,
+.panel-header {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+  border-radius: 0 !important;
+  padding: 8px 4px 10px !important;
+  margin-bottom: 12px !important;
+  box-shadow: none !important;
+}
+
+/* 5. Kartu Tugas (Jobdesk) lebih lega, jelas & fokus pada judul */
+.todo-grid,
+.todo-group-grid {
+  gap: 14px;
+}
+
+.todo-item {
+  padding: 16px 18px;
+  border-radius: 14px;
+  box-shadow: none;
+  border: 1px solid var(--panel-border);
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+}
+
+.todo-item:hover {
+  transform: translateY(-1px);
+  border-color: var(--panel-border-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+.todo-title {
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.48;
+  letter-spacing: -0.01em;
+}
+
+.todo-checkbox {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.todo-card-actions {
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+
+.todo-item:hover .todo-card-actions,
+.todo-item:focus-within .todo-card-actions {
+  opacity: 1;
+}
+
+/* Subtask list lebih rapi & mudah dibaca */
+.subtask-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--panel-border);
+}
+
+.subtask-item {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+/* 6. Vision Board & Quote lebih elegan dan tenang */
+.quote-box {
+  background: var(--panel-subtle);
+  border: 1px solid var(--panel-border);
+  border-left: 4px solid var(--accent);
+  border-radius: 14px;
+  padding: 16px 20px;
+  box-shadow: none;
+}
+
+.quote-text {
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.goal-card {
+  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  box-shadow: none;
+}
+
+.goal-card:hover {
+  box-shadow: var(--shadow);
+}
+
+/* 7. Mobile Polish (<= 768px): lebih lega, tidak mepet, enak disentuh */
+@media screen and (max-width: 768px) {
+  .pages-wrapper {
+    padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 16px)) !important;
+    gap: 14px;
+  }
+
+  .todo-item {
+    padding: 14px 15px;
+    border-radius: 14px;
+  }
+
+  .todo-title {
+    font-size: 1.02rem;
+    line-height: 1.45;
+  }
+
+  .todo-card-actions {
+    opacity: 0.85;
+  }
+
+  .quote-box {
+    padding: 14px 15px;
+  }
+
+  .quote-text {
+    font-size: 0.96rem;
+  }
+}
