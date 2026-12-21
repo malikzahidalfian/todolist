@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>To Do List & Target Kerja</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/app-icon.png">
@@ -804,12 +804,55 @@
       <button type="button" id="mob-btn-categories" style="display:none;"></button>
     </nav>
 
+    <!-- Modal Akun & Sinkronisasi Cloud Supabase -->
+    <div id="cloud-auth-modal" class="modal-backdrop" style="display: none;">
+      <div class="modal-card" style="max-width: 440px;">
+        <div class="modal-header">
+          <h3>☁️ Sinkronisasi &amp; Keamanan Cloud</h3>
+          <button type="button" class="btn-close" id="btn-close-cloud-modal">&times;</button>
+        </div>
+        <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;">
+          <div id="cloud-auth-status-box" style="padding: 10px 12px; border-radius: 10px; background: var(--panel-subtle); border: 1px solid var(--panel-border); font-size: 0.92rem;">
+            Memeriksa status koneksi Cloud...
+          </div>
+
+          <form id="cloud-auth-form" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="form-group" style="margin: 0;">
+              <label for="cloud-auth-email">Email Akun Supabase</label>
+              <input type="email" id="cloud-auth-email" placeholder="contoh@email.com" autocomplete="username" required>
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="cloud-auth-password">Password</label>
+              <input type="password" id="cloud-auth-password" placeholder="••••••••" autocomplete="current-password" required>
+            </div>
+            <div id="cloud-auth-error" style="display: none; color: var(--danger); font-size: 0.88rem;"></div>
+            <button type="submit" class="btn btn-primary" id="btn-cloud-login">🔐 Login Cloud Aman</button>
+          </form>
+
+          <div id="cloud-auth-logged-in" style="display: none; flex-direction: column; gap: 10px;">
+            <div style="font-size: 0.9rem; color: var(--text-muted);">
+              Masuk sebagai: <strong id="cloud-auth-user-email" style="color: var(--text-main);"></strong>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btn-cloud-logout">🚪 Keluar Akun Cloud</button>
+          </div>
+
+          <div style="display: flex; gap: 8px; padding-top: 6px; border-top: 1px solid var(--panel-border);">
+            <button type="button" class="btn btn-secondary" id="btn-cloud-sync-now" style="flex: 1;">🔄 Sinkronkan Sekarang</button>
+            <button type="button" class="btn btn-secondary" id="btn-close-cloud-modal-bottom">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="qr.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/sync-merge.js"></script>
+  <script src="js/cloud-sync.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

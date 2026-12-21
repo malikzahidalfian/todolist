@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const qr = require('./src/qr.js');
+const jsonStore = require('./lib/json-store.js');
 
-const DATA_DIR = path.join(__dirname, 'data');
-const SRC_DIR = path.join(__dirname, 'src');
+const SRC_DIR = path.resolve(__dirname, 'src');
+const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB max JSON payload
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -42,46 +43,14 @@ function getLocalIpAddress() {
   return candidate;
 }
 
-function ensureDataFile(fileName, defaultContent) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const filePath = path.join(DATA_DIR, fileName);
-  if (!fs.existsSync(filePath)) {
-    fs.writeFileSync(filePath, JSON.stringify(defaultContent, null, 2), 'utf8');
-  }
-  return filePath;
-}
-
-function readJsonFile(fileName, defaultVal) {
-  try {
-    const filePath = path.join(DATA_DIR, fileName);
-    if (!fs.existsSync(filePath)) return defaultVal;
-    const raw = fs.readFileSync(filePath, 'utf8');
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error(`Gagal membaca ${fileName}:`, err.message);
-    return defaultVal;
-  }
-}
-
-function writeJsonFile(fileName, data) {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    const filePath = path.join(DATA_DIR, fileName);
-    const tempPath = filePath + '.tmp';
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tempPath, filePath);
-    return { success: true };
-  } catch (err) {
-    console.error(`Gagal menulis ${fileName}:`, err.message);
-    return { success: false, error: err.message };
-  }
+function sendSecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 }
 
 function sendCors(res) {
+  sendSecurityHeaders(res);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -134,19 +103,35 @@ function handleApiRequest(req, res, urlPath, query) {
   const targetFile = fileRoutes[urlPath];
   if (targetFile) {
     if (method === 'GET') {
-      const defaultVal = (targetFile === 'goals.json') ? { goals: [], customQuote: '', currentQuoteIndex: 0 } :
-                         (targetFile === 'history.json') ? {} : [];
-      const data = readJsonFile(targetFile, defaultVal);
+      const data = jsonStore.readJsonFile(targetFile);
       return sendJson(res, 200, data);
     }
 
     if (method === 'POST') {
       let body = '';
-      req.on('data', chunk => { body += chunk; });
+      let bodyBytes = 0;
+      let aborted = false;
+
+      req.on('data', chunk => {
+        if (aborted) return;
+        bodyBytes += Buffer.byteLength(chunk);
+        if (bodyBytes > MAX_BODY_BYTES) {
+          aborted = true;
+          sendJson(res, 413, { success: false, error: 'Ukuran payload melebihi batas maksimum (5MB)' });
+          req.destroy();
+          return;
+        }
+        body += chunk;
+      });
       req.on('end', () => {
+        if (aborted) return;
         try {
           const parsed = JSON.parse(body);
-          const result = writeJsonFile(targetFile, parsed);
+          const validation = jsonStore.validatePayload(targetFile, parsed);
+          if (!validation.valid) {
+            return sendJson(res, 400, { success: false, error: validation.error });
+          }
+          const result = jsonStore.writeJsonFile(targetFile, parsed);
           return sendJson(res, result.success ? 200 : 500, result);
         } catch (err) {
           return sendJson(res, 400, { success: false, error: 'Invalid JSON payload' });
@@ -161,16 +146,27 @@ function handleApiRequest(req, res, urlPath, query) {
 
 function handleStaticRequest(req, res, urlPath) {
   let relativePath = urlPath === '/' ? '/index.html' : urlPath;
-  // Decode URL percent-encoding
+  // Decode URL percent-encoding & cegah null byte
   try {
     relativePath = decodeURIComponent(relativePath);
-  } catch (e) {}
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Permintaan tidak valid');
+    return;
+  }
 
-  let filePath = path.join(SRC_DIR, relativePath);
+  if (relativePath.includes('\0')) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Akses ditolak');
+    return;
+  }
 
-  // Security check: cegah path traversal keluar dari SRC_DIR
-  if (!filePath.startsWith(SRC_DIR)) {
-    res.writeHead(403);
+  const normalizedRel = relativePath.replace(/^\/+/, '');
+  const filePath = path.resolve(SRC_DIR, normalizedRel);
+
+  // Security check ketat: cegah path traversal keluar dari SRC_DIR (termasuk prefix sibling dir)
+  if (filePath !== SRC_DIR && !filePath.startsWith(SRC_DIR + path.sep)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Akses ditolak');
     return;
   }

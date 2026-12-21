@@ -21,80 +21,14 @@
   let selectedDateStr = getTodayDateStr();
   const openSubtaskIds = new Set();
 
-  const DEFAULT_CATEGORIES = [
-    { id: 'cat-ricko-shopee', name: "Ricko's Media Player - Shopee", icon: '🏪', color: '#ef8e06', group: 'Toko Bisnis' },
-    { id: 'cat-shopee-mp3', name: 'Toko Shopee MP3 Player', icon: '🏪', color: '#f97316', group: 'Toko Bisnis' },
-    { id: 'cat-zyra-jewelry', name: 'Toko Zyra Jewelry', icon: '💎', color: '#ec4899', group: 'Toko Bisnis' },
-    { id: 'cat-affiliate-sepatu', name: 'Akun Affiliate @reviewsepatucowok', icon: '👟', color: '#3b82f6', group: 'Akun Affiliate & TikTok' },
-    { id: 'cat-umum', name: 'Operasional & Markas', icon: '🏢', color: '#6366f1', group: 'Operasional & Markas' }
-  ];
+  // Shared modules (src/js/utils.js, src/js/sync-merge.js, src/js/cloud-sync.js)
+  const Utils = window.TodoUtils || {};
+  const SyncMerge = window.TodoSyncMerge || null;
+  const CloudSyncModule = window.TodoCloudSync || null;
 
-  const DEFAULT_GOALS = [
-    {
-      id: 'goal-tecno',
-      title: 'Beli HP Tecno Camon 50 Pro',
-      category: 'Gadget & Kerja AI',
-      icon: '📱',
-      image: 'assets/targets/target-tecno.jpg',
-      targetPrice: 'Rp 4.500.000',
-      status: 'on_progress',
-      note: 'Senjata tempur baru untuk kendali 6 studio AI, foto & video jernih, dan pantau bisnis di genggaman setiap saat.',
-      targetDate: '2026'
-    },
-    {
-      id: 'goal-nmax',
-      title: 'Beli Motor Yamaha NMAX',
-      category: 'Kendaraan Keluarga',
-      icon: '🛵',
-      image: 'assets/targets/target-nmax.jpg',
-      targetPrice: 'Rp 35.000.000',
-      status: 'on_progress',
-      note: 'Kendaraan andalan keluarga yang nyaman, gagah, dan siap mengantar rezeki serta mobilitas harian.',
-      targetDate: '2026'
-    },
-    {
-      id: 'goal-umroh',
-      title: 'Umroh Bareng Istri',
-      category: 'Ibadah Suci & Berkah',
-      icon: '🕋',
-      image: 'assets/targets/target-umroh.jpg',
-      targetPrice: 'Paket Berdua Makkah & Madinah',
-      status: 'on_progress',
-      note: 'Impian suci berdua bersama istri tercinta ke Baitullah Makkah & Madinah. Ibadah khusyuk, doa terkabul, barokah dunia dan akhirat.',
-      targetDate: '2026 / 2027'
-    }
-  ];
-
-  const DEFAULT_QUOTES = [
-    {
-      text: "Bismillah! Setiap baris konten, video, dan postingan yang tim buat hari ini adalah langkah nyata menjemput rezeki berkah. Ingat target muliamu: HP Tecno Camon 50 Pro baru, Yamaha NMAX terparkir di rumah, dan melangkah thawaf di Ka'bah bareng istri tercinta. Jangan pernah lelah berikhtiar, Bos Ricko!",
-      author: "Pesan Harian Markas"
-    },
-    {
-      text: "Kerja keras, konsisten, dan ikhlas. 6 studio AI (Gemi, Afi, Tara, Naila, Vidi, Kael) bekerja tanpa henti di sampingmu. Terus melangkah, target besar itu semakin dekat setiap harinya!",
-      author: "Tim 6 Studio AI"
-    },
-    {
-      text: "Niat yang tulus untuk membahagiakan istri dan keluarga selalu dibukakan pintu rezeki dari arah yang tak disangka-sangka. Bismillah untuk hari yang produktif, Bos Ricko!",
-      author: "Semangat Pagi Markas"
-    },
-    {
-      text: "Kantor boleh virtual, tapi hasil kerja dan impiannya sangat nyata. Dari meja kerja ini, HP Tecno Camon 50 Pro, NMAX impian, dan tiket ke Tanah Suci sedang diperjuangkan!",
-      author: "Visi & Ikhtiar Bos Ricko"
-    },
-    {
-      text: "Fokus satu langkah setiap hari. Hasil besar dibangun dari ketekunan harian. Tetap semangat memimpin markas, Bos Ricko!",
-      author: "Energi Positif Markas"
-    },
-    {
-      text: "Awali hari dengan rasa syukur dan doa. Selangkah demi selangkah, impian punya HP baru, motor baru, dan sujud di depan Ka'bah bersama istri akan segera terwujud!",
-      author: "Doa & Harapan Bos Ricko"
-    },
-    {
-      text: "Pemimpin hebat bukan yang tak pernah lelah, tapi yang tahu untuk siapa ia berjuang. Tetap kuat dan penuh semangat, Bos!",
-      author: "Motivasi Markas"
-    }
-  ];
+  const DEFAULT_CATEGORIES = Utils.DEFAULT_CATEGORIES || [];
+  const DEFAULT_GOALS = Utils.DEFAULT_GOALS || [];
+  const DEFAULT_QUOTES = Utils.DEFAULT_QUOTES || [];
 
   // DOM Elements - Vision & Quotes
   const sectionVision = document.getElementById('section-vision');
@@ -250,95 +184,46 @@
   const mobBtnCategories = document.getElementById('mob-btn-categories');
   const mobBtnServer = document.getElementById('mob-btn-server');
 
-  // Utility helpers
-  function esc(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  // Utility helpers (delegated to src/js/utils.js)
+  const esc = Utils.esc || ((s) => String(s ?? ''));
+  const getTodayDateStr = Utils.getTodayDateStr || (() => new Date().toISOString().slice(0, 10));
+  const getYesterdayDateStr = Utils.getYesterdayDateStr || (() => new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  const formatDateIndo = Utils.formatDateIndo || ((s) => s);
+  const formatDisplayDate = Utils.formatDisplayDate || (() => '');
+  const showToast = Utils.showToast || (() => {});
+  const apiGet = Utils.apiGet || (async () => null);
+  const apiPost = Utils.apiPost || (async () => {});
 
-  function getTodayDateStr() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
-  function getYesterdayDateStr() {
-    const d = new Date(Date.now() - 86400000);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
-  function formatDateIndo(dateStr) {
-    if (!dateStr) return '';
-    const parts = dateStr.split('-');
-    if (parts.length !== 3) return dateStr;
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10) - 1;
-    const day = parseInt(parts[2], 10);
-    const d = new Date(y, m, day);
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    return `${days[d.getDay()]}, ${day} ${months[m]} ${y}`;
-  }
-
-  function formatDisplayDate() {
-    const d = new Date();
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    return `📅 ${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-  }
-
-  function showToast(message, type = 'toast-success') {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = message;
-    container.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(10px)';
-      toast.style.transition = 'all 0.25s ease';
-      setTimeout(() => toast.remove(), 250);
-    }, 2800);
-  }
-
-  // REST API Helpers for Web / Mobile Browser access
-  async function apiGet(endpoint) {
+  // Tombstone tracker untuk conflict-safe sync saat item dihapus
+  const TOMBSTONE_STORAGE_KEY = 'todolist_deleted_tombstones';
+  function getDeletedMap(bucket) {
     try {
-      const res = await fetch(endpoint, { cache: 'no-store' });
-      if (res.ok) return await res.json();
-    } catch (e) {}
-    return null;
+      const all = JSON.parse(localStorage.getItem(TOMBSTONE_STORAGE_KEY) || '{}');
+      return all[bucket] || {};
+    } catch (_) {
+      return {};
+    }
   }
-
-  async function apiPost(endpoint, data) {
+  function recordDeletion(bucket, ids) {
     try {
-      await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
+      const all = JSON.parse(localStorage.getItem(TOMBSTONE_STORAGE_KEY) || '{}');
+      const map = all[bucket] || {};
+      const nowTs = Date.now();
+      (Array.isArray(ids) ? ids : [ids]).forEach((id) => {
+        if (id) map[id] = nowTs;
       });
-    } catch (e) {}
+      all[bucket] = SyncMerge ? SyncMerge.pruneDeletedMap(map, nowTs) : map;
+      localStorage.setItem(TOMBSTONE_STORAGE_KEY, JSON.stringify(all));
+    } catch (_) {}
   }
 
-  // --- Supabase Cloud Database Integration ---
+  // --- Supabase Cloud Database Integration (delegated to src/js/cloud-sync.js) ---
   const SUPABASE_CONFIG = {
-    url: 'https://qoxruyniqxwdgwoukkmw.supabase.co',
-    key: 'sb_publishable_Qcsd4DqFOXkfee5j_eknQw_XDPDZSCX'
+    url: 'https://xhnnwldeamzlcizjrhbo.supabase.co',
+    key: 'sb_publishable_iDzs7Ufe5UY1mTlUmvAHaA_bQQhGpH0'
   };
 
-  let supabaseClient = null;
-  let isSupabaseOnline = false;
+  const cloudSync = CloudSyncModule ? CloudSyncModule.createCloudSync(SUPABASE_CONFIG) : null;
   let isRemoteSyncInProgress = false;
 
   function updateCloudStatus(status, text) {
@@ -352,89 +237,28 @@
     } else if (status === 'syncing') {
       pill.classList.add('syncing');
       label.textContent = text || '☁️ Menyimpan...';
+    } else if (status === 'auth_required') {
+      label.textContent = text || '🔒 Perlu Login Cloud';
     } else {
       label.textContent = text || '☁️ Mode Lokal';
     }
   }
 
+  if (cloudSync) {
+    cloudSync.setStatusHandler(updateCloudStatus);
+  }
+
   async function supabaseGet(key) {
-    try {
-      const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=data`, {
-        headers: {
-          'apikey': SUPABASE_CONFIG.key,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.key}`
-        },
-        cache: 'no-store'
-      });
-      if (res.ok) {
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].data !== undefined) {
-          isSupabaseOnline = true;
-          updateCloudStatus('connected', '☁️ Cloud Online');
-          return rows[0].data;
-        }
-      }
-    } catch (e) {
-      console.warn('Supabase fetch failed for', key, e.message);
-    }
-    return null;
+    return cloudSync ? cloudSync.fetchKey(key) : null;
   }
 
   async function supabasePut(key, data) {
-    try {
-      updateCloudStatus('syncing', '☁️ Menyimpan...');
-      const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/app_state`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_CONFIG.key,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.key}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify({
-          key,
-          data,
-          updated_at: new Date().toISOString()
-        })
-      });
-      if (res.ok) {
-        isSupabaseOnline = true;
-        updateCloudStatus('connected', '☁️ Tersimpan');
-        setTimeout(() => {
-          if (isSupabaseOnline) updateCloudStatus('connected', '☁️ Cloud Online');
-        }, 1200);
-        return true;
-      }
-    } catch (e) {
-      console.warn('Supabase save failed for', key, e.message);
-    }
-    updateCloudStatus('offline', '☁️ Mode Lokal');
-    return false;
+    return cloudSync ? cloudSync.saveKey(key, data) : false;
   }
 
   function setupSupabaseRealtime() {
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') return;
-    try {
-      supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key);
-      supabaseClient
-        .channel('app_state_realtime')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'app_state' },
-          (payload) => {
-            const row = payload.new;
-            if (!row || !row.key || row.data === undefined) return;
-            handleRemoteStateChange(row.key, row.data);
-          }
-        )
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            isSupabaseOnline = true;
-            updateCloudStatus('connected', '☁️ Live Sync');
-          }
-        });
-    } catch (e) {
-      console.warn('Supabase realtime init error:', e);
+    if (cloudSync) {
+      cloudSync.subscribeRealtime(handleRemoteStateChange);
     }
   }
 
@@ -443,37 +267,62 @@
     try {
       isRemoteSyncInProgress = true;
       if (key === 'todos' && Array.isArray(data)) {
-        const incomingJson = JSON.stringify(data);
-        if (incomingJson !== JSON.stringify(todos)) {
-          todos = data;
+        const merged = SyncMerge
+          ? SyncMerge.mergeCollectionById(todos, data, getDeletedMap('todos'))
+          : data;
+        const mergedJson = JSON.stringify(merged);
+        if (mergedJson !== JSON.stringify(todos)) {
+          todos = merged;
           autoRegisterCategoriesFromTodos();
-          localStorage.setItem('todolist_standalone_todos', incomingJson);
+          localStorage.setItem('todolist_standalone_todos', mergedJson);
           renderCategories();
           renderUI();
           showToast('🔄 Perubahan tugas disinkronkan dari perangkat lain');
         }
       } else if (key === 'categories' && Array.isArray(data)) {
-        const incomingJson = JSON.stringify(data);
-        if (incomingJson !== JSON.stringify(categories)) {
-          categories = data;
-          localStorage.setItem('todolist_standalone_categories', incomingJson);
+        const merged = SyncMerge
+          ? SyncMerge.mergeCollectionById(categories, data, getDeletedMap('categories'))
+          : data;
+        const mergedJson = JSON.stringify(merged);
+        if (mergedJson !== JSON.stringify(categories)) {
+          categories = merged;
+          localStorage.setItem('todolist_standalone_categories', mergedJson);
           renderCategories();
           populateCategorySelects();
           renderUI();
         }
       } else if (key === 'goals' && data && Array.isArray(data.goals)) {
-        goals = data.goals;
-        customQuote = data.customQuote || '';
+        goals = SyncMerge
+          ? SyncMerge.mergeCollectionById(goals, data.goals, getDeletedMap('goals'))
+          : data.goals;
+        customQuote = data.customQuote || customQuote;
         currentQuoteIndex = data.currentQuoteIndex || 0;
         renderVisionBoard();
       } else if (key === 'agendas' && Array.isArray(data)) {
-        agendas = data;
+        agendas = SyncMerge
+          ? SyncMerge.mergeCollectionById(agendas, data, getDeletedMap('agendas'))
+          : data;
         renderCalendar();
       } else if (key === 'history' && data && typeof data === 'object') {
-        historyData = data;
+        historyData = SyncMerge
+          ? SyncMerge.mergeHistoryData(historyData, data)
+          : data;
       }
     } finally {
       setTimeout(() => { isRemoteSyncInProgress = false; }, 300);
+    }
+  }
+
+  async function flushPendingCloudSync() {
+    if (!cloudSync) return;
+    const pending = cloudSync.getPendingKeys();
+    if (!pending.length) return;
+    for (const key of pending) {
+      if (key === 'todos') await supabasePut('todos', todos);
+      else if (key === 'categories') await supabasePut('categories', categories);
+      else if (key === 'goals') await supabasePut('goals', { goals, customQuote, currentQuoteIndex });
+      else if (key === 'agendas') await supabasePut('agendas', agendas);
+      else if (key === 'history') await supabasePut('history', historyData);
     }
   }
 
@@ -1090,6 +939,7 @@
       agendas.forEach(a => {
         if (a.category === cat.name) a.category = fallback.name;
       });
+      recordDeletion('categories', catId);
       categories = categories.filter(c => c.id !== catId);
       if (selectedCategory === cat.name) selectedCategory = fallback ? fallback.name : (categories[0]?.name || '');
       localStorage.setItem('todolist_selected_category', selectedCategory);
@@ -1621,6 +1471,7 @@
       renderGoalsGrid();
     } else if (action === 'delete-goal') {
       if (confirm(`Hapus impian "${goal.title}"?`)) {
+        recordDeletion('goals', id);
         goals = goals.filter(g => g.id !== id);
         saveGoalsData();
         renderGoalsGrid();
@@ -2528,6 +2379,7 @@
       const completedTasks = scope.filter(t => t.completed);
       if (completedTasks.length > 0 && confirm(`Bersihkan ${completedTasks.length} jobdesk umum yang sudah selesai?`)) {
         const completedIds = new Set(completedTasks.map(t => t.id));
+        recordDeletion('todos', [...completedIds]);
         todos = todos.filter(t => !completedIds.has(t.id));
         saveTodosData();
         syncTodayHistory();
@@ -2586,6 +2438,7 @@
       const ag = agendas.find(a => a.id === agendaIdVal);
       const title = ag ? ag.title : 'agenda ini';
       if (confirm(`Hapus "${title}"?`)) {
+        recordDeletion('agendas', agendaIdVal);
         agendas = agendas.filter(a => a.id !== agendaIdVal);
         saveAgendasData();
         renderAll();
@@ -2599,6 +2452,7 @@
       const item = todos.find(t => t.id === id);
       if (item) {
         item.completed = e.target.checked;
+        item.updatedAt = Date.now();
         const today = getTodayDateStr();
         const yesterday = getYesterdayDateStr();
 
@@ -2637,6 +2491,7 @@
       const item = todos.find(t => t.id === id);
       const title = item ? item.title : 'tugas ini';
       if (confirm(`Hapus "${title}"?`)) {
+        recordDeletion('todos', id);
         todos = todos.filter(t => t.id !== id);
         saveTodosData();
         syncTodayHistory();
@@ -2808,6 +2663,7 @@
 
     if (confirm(`Bersihkan ${completedTasks.length} tugas yang sudah selesai?`)) {
       const completedIds = new Set(completedTasks.map(t => t.id));
+      recordDeletion('todos', [...completedIds]);
       todos = todos.filter(t => !completedIds.has(t.id));
       saveTodosData();
       syncTodayHistory();
@@ -3191,21 +3047,136 @@
     renderAll();
     switchPage('vision'); // TARGET IMPIAN HALAMAN PERTAMA!
 
-    // Setup Supabase Realtime & Pill Click Listener
+    // Setup Supabase Auth, Realtime & Cloud Auth Modal
+    if (cloudSync) {
+      await cloudSync.initAuth();
+      cloudSync.onAuthChange(async (session) => {
+        renderCloudAuthModalState();
+        if (session) {
+          await flushPendingCloudSync();
+          await loadCategoriesData();
+          await loadGoalsData();
+          await loadHistoryData();
+          await loadAgendasData();
+          todos = await loadTodosData();
+          renderAll();
+        }
+      });
+    }
+
     setupSupabaseRealtime();
+    window.addEventListener('online', () => {
+      flushPendingCloudSync().then(() => {
+        showToast('☁️ Koneksi kembali online, perubahan lokal disinkronkan.');
+      });
+    });
+
+    const cloudModal = document.getElementById('cloud-auth-modal');
+    const cloudStatusBox = document.getElementById('cloud-auth-status-box');
+    const cloudAuthForm = document.getElementById('cloud-auth-form');
+    const cloudAuthLoggedIn = document.getElementById('cloud-auth-logged-in');
+    const cloudAuthUserEmail = document.getElementById('cloud-auth-user-email');
+    const cloudAuthError = document.getElementById('cloud-auth-error');
+    const btnCloseCloudModal = document.getElementById('btn-close-cloud-modal');
+    const btnCloseCloudModalBottom = document.getElementById('btn-close-cloud-modal-bottom');
+    const btnCloudLogout = document.getElementById('btn-cloud-logout');
+    const btnCloudSyncNow = document.getElementById('btn-cloud-sync-now');
+
+    function renderCloudAuthModalState() {
+      const session = cloudSync ? cloudSync.getSession() : null;
+      const online = cloudSync ? cloudSync.isOnline() : false;
+      if (cloudStatusBox) {
+        if (session && session.user) {
+          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.`;
+        } else if (online) {
+          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.`;
+        } else {
+          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.`;
+        }
+      }
+      if (cloudAuthForm && cloudAuthLoggedIn) {
+        if (session && session.user) {
+          cloudAuthForm.style.display = 'none';
+          cloudAuthLoggedIn.style.display = 'flex';
+          if (cloudAuthUserEmail) cloudAuthUserEmail.textContent = session.user.email || '';
+        } else {
+          cloudAuthForm.style.display = 'flex';
+          cloudAuthLoggedIn.style.display = 'none';
+        }
+      }
+    }
+
+    function openCloudModal() {
+      if (!cloudModal) return;
+      if (cloudAuthError) cloudAuthError.style.display = 'none';
+      renderCloudAuthModalState();
+      cloudModal.style.display = 'flex';
+    }
+
+    function closeCloudModal() {
+      if (cloudModal) cloudModal.style.display = 'none';
+    }
+
     const cloudPill = document.getElementById('cloud-status-pill');
     if (cloudPill) {
-      cloudPill.addEventListener('click', async () => {
-        showToast('🔄 Memeriksa koneksi Supabase Cloud...');
+      cloudPill.addEventListener('click', openCloudModal);
+    }
+    if (btnCloseCloudModal) btnCloseCloudModal.addEventListener('click', closeCloudModal);
+    if (btnCloseCloudModalBottom) btnCloseCloudModalBottom.addEventListener('click', closeCloudModal);
+    if (cloudModal) {
+      cloudModal.addEventListener('click', (e) => {
+        if (e.target === cloudModal) closeCloudModal();
+      });
+    }
+
+    if (cloudAuthForm) {
+      cloudAuthForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cloudSync) return;
+        const email = document.getElementById('cloud-auth-email')?.value.trim();
+        const password = document.getElementById('cloud-auth-password')?.value || '';
+        if (cloudAuthError) cloudAuthError.style.display = 'none';
+        const res = await cloudSync.signIn(email, password);
+        if (res && res.error) {
+          if (cloudAuthError) {
+            cloudAuthError.textContent = '❌ Login gagal: ' + (res.error.message || 'Periksa email & password.');
+            cloudAuthError.style.display = 'block';
+          }
+        } else {
+          showToast('🔐 Login Cloud berhasil! Menyinkronkan data...');
+          renderCloudAuthModalState();
+          closeCloudModal();
+        }
+      });
+    }
+
+    if (btnCloudLogout) {
+      btnCloudLogout.addEventListener('click', async () => {
+        if (!cloudSync) return;
+        await cloudSync.signOut();
+        showToast('🚪 Anda telah keluar dari akun Cloud.');
+        renderCloudAuthModalState();
+      });
+    }
+
+    if (btnCloudSyncNow) {
+      btnCloudSyncNow.addEventListener('click', async () => {
+        showToast('🔄 Menyinkronkan dengan Supabase Cloud...');
         updateCloudStatus('syncing', '☁️ Memeriksa...');
+        await flushPendingCloudSync();
         const testRes = await supabaseGet('categories');
         if (testRes) {
-          updateCloudStatus('connected', '☁️ Cloud Terhubung');
+          await loadCategoriesData();
+          await loadGoalsData();
+          await loadHistoryData();
+          await loadAgendasData();
+          todos = await loadTodosData();
+          renderAll();
           showToast('✅ Supabase Cloud terhubung & tersinkronisasi!');
         } else {
-          updateCloudStatus('offline', '☁️ Mode Lokal');
-          showToast('ℹ️ Supabase offline / jalankan supabase_setup.sql di Supabase SQL Editor.');
+          showToast('ℹ️ Supabase offline atau butuh login akun Cloud.');
         }
+        renderCloudAuthModalState();
       });
     }
   }
