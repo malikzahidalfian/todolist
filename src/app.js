@@ -1,6 +1,25 @@
 // To Do List & Target Kerja - Logika Aplikasi Mandiri
 // Fitur: Kategori Toko & Akun Fleksibel, Target Sasaran, Jobdesk Harian Auto-Reset, Kalender Pelacak Riwayat, & Vision Board
 (() => {
+  // Shared modules (src/js/utils.js, src/js/sync-merge.js, src/js/cloud-sync.js)
+  const Utils = window.TodoUtils || {};
+  const SyncMerge = window.TodoSyncMerge || null;
+  const CloudSyncModule = window.TodoCloudSync || null;
+
+  const DEFAULT_CATEGORIES = Utils.DEFAULT_CATEGORIES || [];
+  const DEFAULT_GOALS = Utils.DEFAULT_GOALS || [];
+  const DEFAULT_QUOTES = Utils.DEFAULT_QUOTES || [];
+
+  // Utility helpers (delegated to src/js/utils.js — declared at top before state init)
+  const esc = Utils.esc || ((s) => String(s ?? ''));
+  const getTodayDateStr = Utils.getTodayDateStr || (() => new Date().toISOString().slice(0, 10));
+  const getYesterdayDateStr = Utils.getYesterdayDateStr || (() => new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  const formatDateIndo = Utils.formatDateIndo || ((s) => s);
+  const formatDisplayDate = Utils.formatDisplayDate || (() => '');
+  const showToast = Utils.showToast || (() => {});
+  const apiGet = Utils.apiGet || (async () => null);
+  const apiPost = Utils.apiPost || (async () => {});
+
   let todos = [];
   let categories = [];
   let agendas = [];
@@ -20,15 +39,6 @@
   let calMonth = now.getMonth(); // 0 - 11
   let selectedDateStr = getTodayDateStr();
   const openSubtaskIds = new Set();
-
-  // Shared modules (src/js/utils.js, src/js/sync-merge.js, src/js/cloud-sync.js)
-  const Utils = window.TodoUtils || {};
-  const SyncMerge = window.TodoSyncMerge || null;
-  const CloudSyncModule = window.TodoCloudSync || null;
-
-  const DEFAULT_CATEGORIES = Utils.DEFAULT_CATEGORIES || [];
-  const DEFAULT_GOALS = Utils.DEFAULT_GOALS || [];
-  const DEFAULT_QUOTES = Utils.DEFAULT_QUOTES || [];
 
   // DOM Elements - Vision & Quotes
   const sectionVision = document.getElementById('section-vision');
@@ -183,16 +193,6 @@
   const mobBadgeTodos = document.getElementById('mob-badge-todos');
   const mobBtnCategories = document.getElementById('mob-btn-categories');
   const mobBtnServer = document.getElementById('mob-btn-server');
-
-  // Utility helpers (delegated to src/js/utils.js)
-  const esc = Utils.esc || ((s) => String(s ?? ''));
-  const getTodayDateStr = Utils.getTodayDateStr || (() => new Date().toISOString().slice(0, 10));
-  const getYesterdayDateStr = Utils.getYesterdayDateStr || (() => new Date(Date.now() - 86400000).toISOString().slice(0, 10));
-  const formatDateIndo = Utils.formatDateIndo || ((s) => s);
-  const formatDisplayDate = Utils.formatDisplayDate || (() => '');
-  const showToast = Utils.showToast || (() => {});
-  const apiGet = Utils.apiGet || (async () => null);
-  const apiPost = Utils.apiPost || (async () => {});
 
   // Tombstone tracker untuk conflict-safe sync saat item dihapus
   const TOMBSTONE_STORAGE_KEY = 'todolist_deleted_tombstones';
