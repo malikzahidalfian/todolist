@@ -3075,20 +3075,69 @@
       });
     }
 
+    async function syncBidirectionalWithCloud() {
+      await flushPendingCloudSync();
+
+      const [cloudCats, cloudTodos, cloudGoals, cloudAgendas, cloudHistory] = await Promise.all([
+        supabaseGet('categories'),
+        supabaseGet('todos'),
+        supabaseGet('goals'),
+        supabaseGet('agendas'),
+        supabaseGet('history')
+      ]);
+
+      const connected = cloudSync ? cloudSync.isOnline() : false;
+      if (!connected) return false;
+
+      if (Array.isArray(cloudCats) && cloudCats.length > 0) {
+        categories = SyncMerge
+          ? SyncMerge.mergeCollectionById(categories, cloudCats, getDeletedMap('categories'))
+          : cloudCats;
+      }
+      if (Array.isArray(cloudTodos) && cloudTodos.length > 0) {
+        todos = SyncMerge
+          ? SyncMerge.mergeCollectionById(todos, cloudTodos, getDeletedMap('todos'))
+          : cloudTodos;
+      }
+      if (cloudGoals && Array.isArray(cloudGoals.goals) && cloudGoals.goals.length > 0) {
+        goals = SyncMerge
+          ? SyncMerge.mergeCollectionById(goals, cloudGoals.goals, getDeletedMap('goals'))
+          : cloudGoals.goals;
+        if (cloudGoals.customQuote && !customQuote) customQuote = cloudGoals.customQuote;
+      }
+      if (Array.isArray(cloudAgendas) && cloudAgendas.length > 0) {
+        agendas = SyncMerge
+          ? SyncMerge.mergeCollectionById(agendas, cloudAgendas, getDeletedMap('agendas'))
+          : cloudAgendas;
+      }
+      if (cloudHistory && typeof cloudHistory === 'object') {
+        historyData = SyncMerge
+          ? SyncMerge.mergeHistoryData(historyData, cloudHistory)
+          : cloudHistory;
+      }
+
+      // Upload hasil gabungan ke Supabase agar data lokal (HP/Laptop) ikut tersimpan di cloud
+      if (categories.length > 0) await saveCategoriesData();
+      if (todos.length > 0) await saveTodosData();
+      if (goals.length > 0) await saveGoalsData();
+      if (agendas.length > 0) await saveAgendasData();
+      if (Object.keys(historyData).length > 0) await saveHistoryData();
+
+      autoRegisterCategoriesFromTodos();
+      if (!categories.some(c => c.name === selectedCategory) && categories[0]) {
+        selectedCategory = categories[0].name;
+      }
+      renderAll();
+      return true;
+    }
+
     if (btnCloudSyncNow) {
       btnCloudSyncNow.addEventListener('click', async () => {
-        showToast('🔄 Menyinkronkan dengan Supabase Cloud...');
-        updateCloudStatus('syncing', '☁️ Memeriksa...');
-        await flushPendingCloudSync();
-        const testRes = await supabaseGet('categories');
-        if (testRes) {
-          await loadCategoriesData();
-          await loadGoalsData();
-          await loadHistoryData();
-          await loadAgendasData();
-          todos = await loadTodosData();
-          renderAll();
-          showToast('✅ Supabase Cloud terhubung & tersinkronisasi!');
+        showToast('🔄 Menyinkronkan & menggabungkan data dengan Cloud...');
+        updateCloudStatus('syncing', '☁️ Sinkronisasi...');
+        const ok = await syncBidirectionalWithCloud();
+        if (ok) {
+          showToast('✅ Data lokal & Supabase Cloud berhasil disinkronkan!');
         } else {
           showToast('ℹ️ Supabase offline atau butuh login akun Cloud.');
         }
@@ -3173,13 +3222,7 @@
       cloudSync.onAuthChange(async (session) => {
         renderCloudAuthModalState();
         if (session) {
-          await flushPendingCloudSync();
-          await loadCategoriesData();
-          await loadGoalsData();
-          await loadHistoryData();
-          await loadAgendasData();
-          todos = await loadTodosData();
-          renderAll();
+          await syncBidirectionalWithCloud();
         }
       });
     }
