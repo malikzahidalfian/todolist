@@ -3176,8 +3176,15 @@
       });
     }
 
-    // Pulihkan sesi Supabase Auth SEBELUM memuat data dari cloud
+    // Daftarkan listener auth SEBELUM initAuth() agar redirect Google OAuth langsung tertangkap
+    let initialLoadDone = false;
     if (cloudSync) {
+      cloudSync.onAuthChange(async (session) => {
+        renderCloudAuthModalState();
+        if (session && initialLoadDone) {
+          await syncBidirectionalWithCloud();
+        }
+      });
       await cloudSync.initAuth();
       renderCloudAuthModalState();
     }
@@ -3248,14 +3255,11 @@
     renderAll();
     switchPage('vision'); // TARGET IMPIAN HALAMAN PERTAMA!
 
-    // Setup Supabase Auth listener & Realtime
-    if (cloudSync) {
-      cloudSync.onAuthChange(async (session) => {
-        renderCloudAuthModalState();
-        if (session) {
-          await syncBidirectionalWithCloud();
-        }
-      });
+    initialLoadDone = true;
+
+    // Jika sudah login sejak awal, lakukan sinkronisasi dua arah agar data lokal ikut naik ke cloud
+    if (cloudSync && cloudSync.getSession()) {
+      await syncBidirectionalWithCloud();
     }
 
     setupSupabaseRealtime();

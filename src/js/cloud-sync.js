@@ -106,6 +106,39 @@
     }
 
     async function fetchKey(key) {
+      const client = getClient();
+      if (client) {
+        try {
+          const { data: rows, error } = await client
+            .from('app_state')
+            .select('data')
+            .eq('key', key);
+
+          if (error) {
+            const msg = error.message || JSON.stringify(error);
+            lastError = `${error.code || 'ERR'}: ${msg}`;
+            if (error.code === '42501' || /permission|jwt|auth/i.test(msg)) {
+              isOnline = false;
+              setStatus('auth_required', '🔒 Perlu Login Cloud');
+            }
+            console.warn('Supabase select error for', key, lastError);
+            return null;
+          }
+
+          isOnline = true;
+          lastError = null;
+          setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].data !== undefined) {
+            return rows[0].data;
+          }
+          return null;
+        } catch (e) {
+          lastError = e.message;
+          console.warn('Supabase fetch failed for', key, e.message);
+          return null;
+        }
+      }
+
       try {
         const token = getAuthToken();
         const res = await fetch(`${config.url}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=data`, {
@@ -142,8 +175,51 @@
     }
 
     async function saveKey(key, data) {
+      setStatus('syncing', '☁️ Menyimpan...');
+      const client = getClient();
+      if (client) {
+        try {
+          const { error } = await client
+            .from('app_state')
+            .upsert(
+              { key, data, updated_at: new Date().toISOString() },
+              { onConflict: 'key' }
+            );
+
+          if (error) {
+            const msg = error.message || JSON.stringify(error);
+            lastError = `${error.code || 'ERR'}: ${msg}`;
+            markPendingKey(key);
+            if (error.code === '42501' || /permission|jwt|auth/i.test(msg)) {
+              isOnline = false;
+              setStatus('auth_required', '🔒 Perlu Login Cloud');
+            } else {
+              setStatus('offline', '☁️ Gagal Simpan');
+            }
+            console.warn('Supabase upsert error for', key, lastError);
+            return false;
+          }
+
+          isOnline = true;
+          lastError = null;
+          clearPendingKey(key);
+          setStatus('connected', '☁️ Tersimpan');
+          setTimeout(() => {
+            if (isOnline) {
+              setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
+            }
+          }, 1200);
+          return true;
+        } catch (e) {
+          lastError = e.message;
+          console.warn('Supabase save failed for', key, e.message);
+          markPendingKey(key);
+          setStatus('offline', '☁️ Mode Lokal');
+          return false;
+        }
+      }
+
       try {
-        setStatus('syncing', '☁️ Menyimpan...');
         const token = getAuthToken();
         const res = await fetch(`${config.url}/rest/v1/app_state?on_conflict=key`, {
           method: 'POST',

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>To Do List & Target Kerja</title>
-  <meta http-equiv="refresh" content="0; url=src/">
   <script>
-    window.location.replace("src/");
+    window.location.replace("src/" + window.location.search + window.location.hash);
   </script>
+  <noscript><meta http-equiv="refresh" content="0; url=src/"></noscript>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
