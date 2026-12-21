@@ -4725,3 +4725,9 @@ body {
     border-radius: 10px;
   }
 }
+
+/* Murni Dropdown: sembunyikan total bar kategori geser horizontal (#mobile-category-tabs) */
+#mobile-category-tabs,
+.mobile-jobdesk-cat-bar .mobile-category-scroll {
+  display: none !important;
+}
