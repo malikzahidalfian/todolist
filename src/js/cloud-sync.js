@@ -80,6 +80,20 @@
       return res;
     }
 
+    async function signInWithGoogle() {
+      const client = getClient();
+      if (!client || !client.auth) {
+        return { error: { message: 'Library Supabase belum termuat (cek koneksi internet).' } };
+      }
+      const redirectTo = root.location && root.location.protocol && root.location.protocol.startsWith('http')
+        ? `${root.location.origin}${root.location.pathname}`
+        : undefined;
+      return await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: redirectTo ? { redirectTo } : {}
+      });
+    }
+
     async function signOut() {
       const client = getClient();
       if (!client || !client.auth) return;
@@ -208,6 +222,7 @@
       setStatusHandler: (fn) => { statusCallback = fn; },
       initAuth,
       signIn,
+      signInWithGoogle,
       signOut,
       onAuthChange,
       getSession: () => currentSession,

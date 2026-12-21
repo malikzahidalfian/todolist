@@ -2992,6 +2992,7 @@
     const btnCloseCloudModalBottom = document.getElementById('btn-close-cloud-modal-bottom');
     const btnCloudLogout = document.getElementById('btn-cloud-logout');
     const btnCloudSyncNow = document.getElementById('btn-cloud-sync-now');
+    const btnCloudGoogleLogin = document.getElementById('btn-cloud-google-login');
     const btnSidebarCloudAuth = document.getElementById('btn-sidebar-cloud-auth');
 
     function renderCloudAuthModalState() {
@@ -3065,6 +3066,20 @@
           showToast('🔐 Login Cloud berhasil! Menyinkronkan data...');
           renderCloudAuthModalState();
           closeCloudModal();
+        }
+      });
+    }
+
+    if (btnCloudGoogleLogin) {
+      btnCloudGoogleLogin.addEventListener('click', async () => {
+        if (!cloudSync || !cloudSync.signInWithGoogle) return;
+        if (cloudAuthError) cloudAuthError.style.display = 'none';
+        const res = await cloudSync.signInWithGoogle();
+        if (res && res.error) {
+          if (cloudAuthError) {
+            cloudAuthError.textContent = '❌ Login Google belum aktif di Supabase: ' + (res.error.message || 'Aktifkan Provider Google di Supabase Dashboard.');
+            cloudAuthError.style.display = 'block';
+          }
         }
       });
     }
