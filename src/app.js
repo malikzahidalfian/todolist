@@ -882,8 +882,35 @@
   }
 
   function renderSidebarCategories() {
-    if (!sidebarCategoriesList) return;
-    sidebarCategoriesList.innerHTML = '';
+    if (sidebarCategoriesList) {
+      sidebarCategoriesList.innerHTML = '';
+    }
+
+    // Render Dropdown Kategori di Sidebar (Laptop) & Top Bar Jobdesk (HP)
+    const sidebarCatSelect = document.getElementById('sidebar-category-select');
+    const mobileCatSelect = document.getElementById('mobile-category-select');
+    if (sidebarCatSelect || mobileCatSelect) {
+      const groupOrder = ['Toko Bisnis', 'Akun Affiliate & TikTok', 'Operasional & Markas'];
+      const grouped = {};
+      categories.forEach(c => {
+        const g = getCategoryGroup(c);
+        if (!grouped[g]) grouped[g] = [];
+        grouped[g].push(c);
+      });
+      const allGroups = [...groupOrder.filter(g => grouped[g]), ...Object.keys(grouped).filter(g => !groupOrder.includes(g))];
+      let optionsHtml = '';
+      allGroups.forEach(gName => {
+        optionsHtml += `<optgroup label="${esc(gName)}">`;
+        grouped[gName].forEach(cat => {
+          const count = todos.filter(t => t.category === cat.name && !t.completed).length;
+          const selectedAttr = selectedCategory === cat.name ? 'selected' : '';
+          optionsHtml += `<option value="${esc(cat.name)}" ${selectedAttr}>${esc(cat.icon || '📁')} ${esc(cat.name)} (${count})</option>`;
+        });
+        optionsHtml += `</optgroup>`;
+      });
+      if (sidebarCatSelect) sidebarCatSelect.innerHTML = optionsHtml;
+      if (mobileCatSelect) mobileCatSelect.innerHTML = optionsHtml;
+    }
   }
 
   function updateCategorySelectOptions() {
@@ -2862,6 +2889,52 @@
       }
     });
   });
+
+  // Dropdown Kategori Sidebar (Laptop) & Top Bar (HP)
+  function handleCategoryDropdownChange(newCatName) {
+    if (!newCatName) return;
+    selectedCategory = newCatName;
+    localStorage.setItem('todolist_selected_category', selectedCategory);
+    if (activePage !== 'jobdesk') {
+      switchPage('jobdesk');
+    }
+    renderAll();
+  }
+
+  const sidebarCatSelectEl = document.getElementById('sidebar-category-select');
+  if (sidebarCatSelectEl) {
+    sidebarCatSelectEl.addEventListener('change', (e) => {
+      handleCategoryDropdownChange(e.target.value);
+    });
+  }
+
+  const mobileCatSelectEl = document.getElementById('mobile-category-select');
+  if (mobileCatSelectEl) {
+    mobileCatSelectEl.addEventListener('change', (e) => {
+      handleCategoryDropdownChange(e.target.value);
+    });
+  }
+
+  const btnSidebarCatAdd = document.getElementById('btn-sidebar-cat-add');
+  if (btnSidebarCatAdd) {
+    btnSidebarCatAdd.addEventListener('click', () => {
+      if (btnAddCategory) btnAddCategory.click();
+    });
+  }
+
+  const btnSidebarCatManage = document.getElementById('btn-sidebar-cat-manage');
+  if (btnSidebarCatManage) {
+    btnSidebarCatManage.addEventListener('click', () => {
+      if (btnManageCategories) btnManageCategories.click();
+    });
+  }
+
+  const btnMobileCatManage = document.getElementById('btn-mobile-cat-manage');
+  if (btnMobileCatManage) {
+    btnMobileCatManage.addEventListener('click', () => {
+      if (btnManageCategories) btnManageCategories.click();
+    });
+  }
 
   // Mobile Bottom 3-Tab Navigation Click Listeners
   document.querySelectorAll('.mob-tab-btn[data-mob-page]').forEach(btn => {

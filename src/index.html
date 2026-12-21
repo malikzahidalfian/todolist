@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <div class="app-layout">
@@ -75,7 +75,22 @@
         </button>
       </nav>
 
-      <!-- Sidebar Section: Kategori Toko & Akun -->
+      <!-- Dropdown Kategori Toko & Akun di Sidebar (Khusus Laptop/Desktop) -->
+      <div class="sidebar-cat-dropdown-box" id="sidebar-cat-dropdown-box">
+        <div class="sidebar-nav-title" style="margin-top: 14px; margin-bottom: 6px;">KATEGORI TOKO &amp; AKUN</div>
+        <select id="sidebar-category-select" class="cat-dropdown-select" aria-label="Pilih Kategori Toko atau Akun">
+          <!-- Rendered dynamically via app.js -->
+        </select>
+        <div class="sidebar-cat-dropdown-actions">
+          <button type="button" class="btn-cat-mini btn-cat-mini-primary" id="btn-sidebar-cat-add" title="Tambah Kategori Baru">
+            ＋ Tambah
+          </button>
+          <button type="button" class="btn-cat-mini" id="btn-sidebar-cat-manage" title="Kelola atau Hapus Kategori">
+            ⚙️ Kelola
+          </button>
+        </div>
+      </div>
+
       <!-- Sidebar Footer -->
       <div class="sidebar-footer">
         <button type="button" id="btn-sidebar-cloud-auth" class="sidebar-footer-btn" title="Login &amp; Sinkronisasi Cloud Supabase">
@@ -240,15 +255,18 @@
             <button type="button" id="btn-quick-switch-cat"></button>
           </div>
 
-          <!-- Mobile-only Horizontal Category Bar (hanya tampil di halaman Jobdesk HP) -->
+          <!-- Mobile-only Category Dropdown Bar (hanya tampil di halaman Jobdesk HP) -->
           <div class="mobile-jobdesk-cat-bar" id="mobile-jobdesk-cat-bar">
-            <span class="mobile-cat-lead-icon" title="Pilihan Kategori Toko &amp; Akun">📂</span>
-            <div id="mobile-category-tabs" class="mobile-category-scroll">
-              <!-- Rendered dynamically via app.js for mobile -->
-            </div>
-            <button type="button" class="btn-bottom-add-cat" id="btn-bottom-add-category" title="Tambah Kategori Toko / Akun Baru">
+            <select id="mobile-category-select" class="cat-dropdown-select" aria-label="Pilih Kategori Toko atau Akun">
+              <!-- Rendered dynamically via app.js -->
+            </select>
+            <button type="button" class="btn-bottom-add-cat" id="btn-bottom-add-category" title="Tambah Kategori Baru">
               <span>＋</span>
             </button>
+            <button type="button" class="btn-bottom-manage-cat" id="btn-mobile-cat-manage" title="Kelola atau Hapus Kategori">
+              <span>⚙️</span>
+            </button>
+            <div id="mobile-category-tabs" class="mobile-category-scroll" style="display: none;"></div>
           </div>
 
           <!-- Segmented Filter Tabs Ringkas (Semua / Harian / Umum / Target) -->
@@ -886,10 +904,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="qr.js"></script>
-  <script src="js/utils.js"></script>
-  <script src="js/sync-merge.js"></script>
-  <script src="js/cloud-sync.js"></script>
-  <script src="app.js"></script>
+  <script src="qr.js?v=10"></script>
+  <script src="js/utils.js?v=10"></script>
+  <script src="js/sync-merge.js?v=10"></script>
+  <script src="js/cloud-sync.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
