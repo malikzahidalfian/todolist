@@ -1741,6 +1741,42 @@
     `;
   }
 
+  let activeJobdeskTab = 'all';
+
+  function applyJobdeskSectionFilter() {
+    const generalSec = document.getElementById('section-general-jobdesk');
+    const dailySec = document.getElementById('section-daily-jobdesk');
+    const listPanel = document.querySelector('#page-jobdesk .list-panel');
+    const targetsPanel = document.getElementById('panel-targets');
+
+    document.querySelectorAll('#jobdesk-section-tabs .jtab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.jtab === activeJobdeskTab);
+    });
+
+    if (activeJobdeskTab === 'all') {
+      if (listPanel) listPanel.style.display = '';
+      if (generalSec) generalSec.style.display = '';
+      if (dailySec) dailySec.style.display = '';
+      if (targetsPanel) {
+        const hasTargets = targetsGrid && targetsGrid.children.length > 0;
+        targetsPanel.style.display = hasTargets ? 'block' : 'none';
+      }
+    } else if (activeJobdeskTab === 'daily') {
+      if (listPanel) listPanel.style.display = '';
+      if (generalSec) generalSec.style.display = 'none';
+      if (dailySec) dailySec.style.display = '';
+      if (targetsPanel) targetsPanel.style.display = 'none';
+    } else if (activeJobdeskTab === 'general') {
+      if (listPanel) listPanel.style.display = '';
+      if (generalSec) generalSec.style.display = '';
+      if (dailySec) dailySec.style.display = 'none';
+      if (targetsPanel) targetsPanel.style.display = 'none';
+    } else if (activeJobdeskTab === 'target') {
+      if (listPanel) listPanel.style.display = 'none';
+      if (targetsPanel) targetsPanel.style.display = 'block';
+    }
+  }
+
   // Render Task List (Jobdesk Umum di Atas, Jobdesk Harian di Bawah)
   function renderTaskList() {
     let scopeTodos = getScopeTodos().filter(t => t.type !== 'target');
@@ -1809,6 +1845,7 @@
     `;
 
     todoItemsList.innerHTML = html;
+    applyJobdeskSectionFilter();
   }
 
   // =========================================================
@@ -2754,8 +2791,9 @@
     });
 
     // Update Mobile Bottom Navigation button states
-    document.querySelectorAll('.mobile-nav-btn[data-page]').forEach(btn => {
-      if (btn.dataset.page === pageName) {
+    document.querySelectorAll('.mobile-nav-btn[data-page], .mob-tab-btn[data-mob-page]').forEach(btn => {
+      const targetPage = btn.dataset.page || btn.dataset.mobPage;
+      if (targetPage === pageName) {
         btn.classList.add('active');
       } else {
         btn.classList.remove('active');
@@ -2805,6 +2843,11 @@
     if (mobBadgeTodos) {
       mobBadgeTodos.textContent = uncompletedCount;
     }
+    const mobTabBadgeTodos = document.getElementById('mob-tab-badge-todos');
+    if (mobTabBadgeTodos) {
+      mobTabBadgeTodos.textContent = uncompletedCount;
+      mobTabBadgeTodos.style.display = uncompletedCount > 0 ? 'inline-flex' : 'none';
+    }
     if (badgeAgendas) {
       badgeAgendas.textContent = (agendas && agendas.length) ? agendas.length : 0;
     }
@@ -2819,6 +2862,43 @@
       }
     });
   });
+
+  // Mobile Bottom 3-Tab Navigation Click Listeners
+  document.querySelectorAll('.mob-tab-btn[data-mob-page]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const page = btn.dataset.mobPage;
+      if (page) switchPage(page);
+    });
+  });
+
+  // Jobdesk Segmented Section Filter Tabs (Semua / Harian / Umum / Target)
+  document.querySelectorAll('#jobdesk-section-tabs .jtab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeJobdeskTab = btn.dataset.jtab || 'all';
+      applyJobdeskSectionFilter();
+    });
+  });
+
+  // Mobile Floating Action Button (+) Contextual Add
+  const mobileFabAdd = document.getElementById('mobile-fab-add');
+  if (mobileFabAdd) {
+    mobileFabAdd.addEventListener('click', () => {
+      if (activePage === 'vision' && btnAddGoal) {
+        btnAddGoal.click();
+      } else if (activePage === 'calendar' && btnQuickAddAgenda) {
+        btnQuickAddAgenda.click();
+      } else if (btnOpenTodoModal) {
+        btnOpenTodoModal.click();
+      }
+    });
+  }
+
+  // Tap quote on mobile to expand/collapse
+  if (quoteContent) {
+    quoteContent.addEventListener('click', () => {
+      quoteContent.classList.toggle('is-expanded');
+    });
+  }
 
   // Mobile Bottom Nav Click Listeners
   document.querySelectorAll('.mobile-nav-btn[data-page]').forEach(btn => {

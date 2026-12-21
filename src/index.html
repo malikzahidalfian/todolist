@@ -240,6 +240,25 @@
             <button type="button" id="btn-quick-switch-cat"></button>
           </div>
 
+          <!-- Mobile-only Horizontal Category Bar (hanya tampil di halaman Jobdesk HP) -->
+          <div class="mobile-jobdesk-cat-bar" id="mobile-jobdesk-cat-bar">
+            <span class="mobile-cat-lead-icon" title="Pilihan Kategori Toko &amp; Akun">📂</span>
+            <div id="mobile-category-tabs" class="mobile-category-scroll">
+              <!-- Rendered dynamically via app.js for mobile -->
+            </div>
+            <button type="button" class="btn-bottom-add-cat" id="btn-bottom-add-category" title="Tambah Kategori Toko / Akun Baru">
+              <span>＋</span>
+            </button>
+          </div>
+
+          <!-- Segmented Filter Tabs Ringkas (Semua / Harian / Umum / Target) -->
+          <div class="jobdesk-section-tabs" id="jobdesk-section-tabs" role="tablist" aria-label="Filter Bagian Jobdesk">
+            <button type="button" class="jtab-btn active" data-jtab="all">Semua</button>
+            <button type="button" class="jtab-btn" data-jtab="daily">🔄 Harian</button>
+            <button type="button" class="jtab-btn" data-jtab="general">📌 Umum</button>
+            <button type="button" class="jtab-btn" data-jtab="target">🎯 Target</button>
+          </div>
+
           <main class="app-main">
             <!-- Action Bar Minimalis Tambah Tugas -->
             <div class="jobdesk-action-bar" style="display: none !important;">
@@ -790,15 +809,26 @@
       </div>
     </div>
 
-    <!-- MOBILE BOTTOM BAR (Khusus Akses HP: Pilihan Kategori Scroll ke Samping) -->
-    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Pilihan Kategori Toko &amp; Akun di HP">
-      <div class="mobile-bottom-cat-wrapper">
-        <span class="mobile-cat-lead-icon" title="Pilihan Kategori Toko &amp; Akun">📂</span>
-        <div id="mobile-category-tabs" class="mobile-category-scroll">
-          <!-- Rendered dynamically via app.js for mobile -->
-        </div>
-        <button type="button" class="btn-bottom-add-cat" id="btn-bottom-add-category" title="Tambah Kategori Toko / Akun Baru">
-          <span>＋</span>
+    <!-- Floating Action Button (+) Khusus HP untuk Tambah Cepat 1 Jempol -->
+    <button type="button" class="mobile-fab-add" id="mobile-fab-add" aria-label="Tambah Baru" title="Tambah Tugas / Impian / Agenda">
+      ＋
+    </button>
+
+    <!-- MOBILE BOTTOM NAVIGATION (3 Tab Utama: Impian, Jobdesk, Kalender) -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navigasi Utama HP">
+      <div class="mobile-page-tabs">
+        <button type="button" class="mob-tab-btn active" data-mob-page="vision" id="mob-tab-vision">
+          <span class="mob-tab-icon">🌟</span>
+          <span class="mob-tab-label">Impian</span>
+        </button>
+        <button type="button" class="mob-tab-btn" data-mob-page="jobdesk" id="mob-tab-jobdesk">
+          <span class="mob-tab-icon">📋</span>
+          <span class="mob-tab-label">Jobdesk</span>
+          <span class="mob-tab-badge" id="mob-tab-badge-todos">0</span>
+        </button>
+        <button type="button" class="mob-tab-btn" data-mob-page="calendar" id="mob-tab-calendar">
+          <span class="mob-tab-icon">📅</span>
+          <span class="mob-tab-label">Kalender</span>
         </button>
       </div>
 
