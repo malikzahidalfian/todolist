@@ -6,6 +6,7 @@
     let supabaseClient = null;
     let isOnline = false;
     let currentSession = null;
+    let lastError = null;
     let authChangeListeners = [];
     let statusCallback = () => {};
 
@@ -102,18 +103,25 @@
         });
         if (res.status === 401 || res.status === 403) {
           isOnline = false;
+          const errText = await res.text().catch(() => '');
+          lastError = `HTTP ${res.status}: ${errText || 'Akses ditolak (cek login / RLS)'}`;
           setStatus('auth_required', '🔒 Perlu Login Cloud');
           return null;
         }
         if (res.ok) {
           const rows = await res.json();
           isOnline = true;
+          lastError = null;
           setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
           if (Array.isArray(rows) && rows.length > 0 && rows[0].data !== undefined) {
             return rows[0].data;
           }
+        } else {
+          const errText = await res.text().catch(() => '');
+          lastError = `HTTP ${res.status}: ${errText}`;
         }
       } catch (e) {
+        lastError = e.message;
         console.warn('Supabase fetch failed for', key, e.message);
       }
       return null;
@@ -123,13 +131,13 @@
       try {
         setStatus('syncing', '☁️ Menyimpan...');
         const token = getAuthToken();
-        const res = await fetch(`${config.url}/rest/v1/app_state`, {
+        const res = await fetch(`${config.url}/rest/v1/app_state?on_conflict=key`, {
           method: 'POST',
           headers: {
             'apikey': config.key,
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates'
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
           },
           body: JSON.stringify({
             key,
@@ -139,12 +147,15 @@
         });
         if (res.status === 401 || res.status === 403) {
           isOnline = false;
+          const errText = await res.text().catch(() => '');
+          lastError = `HTTP ${res.status}: ${errText || 'Akses ditolak (cek login / RLS)'}`;
           markPendingKey(key);
           setStatus('auth_required', '🔒 Perlu Login Cloud');
           return false;
         }
         if (res.ok) {
           isOnline = true;
+          lastError = null;
           clearPendingKey(key);
           setStatus('connected', '☁️ Tersimpan');
           setTimeout(() => {
@@ -153,8 +164,13 @@
             }
           }, 1200);
           return true;
+        } else {
+          const errText = await res.text().catch(() => '');
+          lastError = `HTTP ${res.status}: ${errText}`;
+          console.warn('Supabase save HTTP error for', key, lastError);
         }
       } catch (e) {
+        lastError = e.message;
         console.warn('Supabase save failed for', key, e.message);
       }
       markPendingKey(key);
@@ -196,6 +212,7 @@
       onAuthChange,
       getSession: () => currentSession,
       isOnline: () => isOnline,
+      getLastError: () => lastError,
       getPendingKeys,
       clearPendingKey,
       fetchKey,

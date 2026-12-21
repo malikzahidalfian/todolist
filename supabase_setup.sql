@@ -19,6 +19,9 @@ create table if not exists public.app_state (
 -- 2. Aktifkan Row Level Security (RLS) & batasi HANYA untuk user yang sudah login
 alter table public.app_state enable row level security;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.app_state to authenticated;
+
 -- Hapus policy lama yang terbuka untuk publik
 drop policy if exists "Public Access app_state" on public.app_state;
 drop policy if exists "Authenticated Access app_state" on public.app_state;

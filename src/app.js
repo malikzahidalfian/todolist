@@ -2997,13 +2997,16 @@
     function renderCloudAuthModalState() {
       const session = cloudSync ? cloudSync.getSession() : null;
       const online = cloudSync ? cloudSync.isOnline() : false;
+      const lastErr = cloudSync && cloudSync.getLastError ? cloudSync.getLastError() : null;
+      const statsLine = `<div style="margin-top:6px;font-size:0.82rem;color:var(--text-muted);">Data di perangkat ini: <strong>${todos.length} tugas</strong>, <strong>${categories.length} kategori</strong>, <strong>${goals.length} impian</strong>.</div>`;
+      const errLine = lastErr ? `<div style="margin-top:6px;font-size:0.8rem;color:var(--danger);word-break:break-word;">Detail error: ${esc(lastErr)}</div>` : '';
       if (cloudStatusBox) {
         if (session && session.user) {
-          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.`;
+          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.${statsLine}${errLine}`;
         } else if (online) {
-          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.`;
+          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.${statsLine}${errLine}`;
         } else {
-          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.`;
+          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.${statsLine}${errLine}`;
         }
       }
       if (cloudAuthForm && cloudAuthLoggedIn) {
@@ -3117,18 +3120,30 @@
       }
 
       // Upload hasil gabungan ke Supabase agar data lokal (HP/Laptop) ikut tersimpan di cloud
-      if (categories.length > 0) await saveCategoriesData();
-      if (todos.length > 0) await saveTodosData();
-      if (goals.length > 0) await saveGoalsData();
-      if (agendas.length > 0) await saveAgendasData();
-      if (Object.keys(historyData).length > 0) await saveHistoryData();
+      const saveResults = [];
+      if (categories.length > 0) saveResults.push(await supabasePut('categories', categories));
+      if (todos.length > 0) saveResults.push(await supabasePut('todos', todos));
+      if (goals.length > 0) saveResults.push(await supabasePut('goals', { goals, customQuote, currentQuoteIndex }));
+      if (agendas.length > 0) saveResults.push(await supabasePut('agendas', agendas));
+      if (Object.keys(historyData).length > 0) saveResults.push(await supabasePut('history', historyData));
+
+      // Simpan juga ke localStorage / Electron / server lokal
+      try {
+        localStorage.setItem('todolist_standalone_categories', JSON.stringify(categories));
+        localStorage.setItem('todolist_standalone_todos', JSON.stringify(todos));
+        localStorage.setItem('todolist_standalone_goals', JSON.stringify({ goals, customQuote, currentQuoteIndex }));
+        localStorage.setItem('todolist_standalone_agendas', JSON.stringify(agendas));
+        localStorage.setItem('todolist_standalone_history', JSON.stringify(historyData));
+      } catch (_) {}
 
       autoRegisterCategoriesFromTodos();
       if (!categories.some(c => c.name === selectedCategory) && categories[0]) {
         selectedCategory = categories[0].name;
       }
       renderAll();
-      return true;
+
+      const allSaved = saveResults.every(Boolean);
+      return allSaved;
     }
 
     if (btnCloudSyncNow) {
@@ -3137,9 +3152,10 @@
         updateCloudStatus('syncing', '☁️ Sinkronisasi...');
         const ok = await syncBidirectionalWithCloud();
         if (ok) {
-          showToast('✅ Data lokal & Supabase Cloud berhasil disinkronkan!');
+          showToast(`✅ Sinkron berhasil! (${todos.length} tugas, ${categories.length} kategori)`);
         } else {
-          showToast('ℹ️ Supabase offline atau butuh login akun Cloud.');
+          const errMsg = cloudSync && cloudSync.getLastError ? cloudSync.getLastError() : '';
+          showToast(`❌ Gagal sinkron ke Cloud. ${errMsg ? esc(errMsg.slice(0, 90)) : 'Cek koneksi / login.'}`, 'toast-warning');
         }
         renderCloudAuthModalState();
       });
