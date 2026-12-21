@@ -2981,6 +2981,127 @@
     initTheme();
     initVisionVisibility();
 
+    // Pasang listener modal Cloud Auth LANGSUNG di awal (sebelum await jaringan)
+    const cloudModal = document.getElementById('cloud-auth-modal');
+    const cloudStatusBox = document.getElementById('cloud-auth-status-box');
+    const cloudAuthForm = document.getElementById('cloud-auth-form');
+    const cloudAuthLoggedIn = document.getElementById('cloud-auth-logged-in');
+    const cloudAuthUserEmail = document.getElementById('cloud-auth-user-email');
+    const cloudAuthError = document.getElementById('cloud-auth-error');
+    const btnCloseCloudModal = document.getElementById('btn-close-cloud-modal');
+    const btnCloseCloudModalBottom = document.getElementById('btn-close-cloud-modal-bottom');
+    const btnCloudLogout = document.getElementById('btn-cloud-logout');
+    const btnCloudSyncNow = document.getElementById('btn-cloud-sync-now');
+    const btnSidebarCloudAuth = document.getElementById('btn-sidebar-cloud-auth');
+
+    function renderCloudAuthModalState() {
+      const session = cloudSync ? cloudSync.getSession() : null;
+      const online = cloudSync ? cloudSync.isOnline() : false;
+      if (cloudStatusBox) {
+        if (session && session.user) {
+          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.`;
+        } else if (online) {
+          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.`;
+        } else {
+          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.`;
+        }
+      }
+      if (cloudAuthForm && cloudAuthLoggedIn) {
+        if (session && session.user) {
+          cloudAuthForm.style.display = 'none';
+          cloudAuthLoggedIn.style.display = 'flex';
+          if (cloudAuthUserEmail) cloudAuthUserEmail.textContent = session.user.email || '';
+        } else {
+          cloudAuthForm.style.display = 'flex';
+          cloudAuthLoggedIn.style.display = 'none';
+        }
+      }
+    }
+
+    function openCloudModal() {
+      if (!cloudModal) return;
+      if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
+      if (cloudAuthError) cloudAuthError.style.display = 'none';
+      renderCloudAuthModalState();
+      cloudModal.style.display = 'flex';
+    }
+
+    function closeCloudModal() {
+      if (cloudModal) cloudModal.style.display = 'none';
+    }
+
+    const cloudPill = document.getElementById('cloud-status-pill');
+    if (cloudPill) {
+      cloudPill.addEventListener('click', openCloudModal);
+    }
+    if (btnSidebarCloudAuth) {
+      btnSidebarCloudAuth.addEventListener('click', openCloudModal);
+    }
+    if (btnCloseCloudModal) btnCloseCloudModal.addEventListener('click', closeCloudModal);
+    if (btnCloseCloudModalBottom) btnCloseCloudModalBottom.addEventListener('click', closeCloudModal);
+    if (cloudModal) {
+      cloudModal.addEventListener('click', (e) => {
+        if (e.target === cloudModal) closeCloudModal();
+      });
+    }
+
+    if (cloudAuthForm) {
+      cloudAuthForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cloudSync) return;
+        const email = document.getElementById('cloud-auth-email')?.value.trim();
+        const password = document.getElementById('cloud-auth-password')?.value || '';
+        if (cloudAuthError) cloudAuthError.style.display = 'none';
+        const res = await cloudSync.signIn(email, password);
+        if (res && res.error) {
+          if (cloudAuthError) {
+            cloudAuthError.textContent = '❌ Login gagal: ' + (res.error.message || 'Periksa email & password.');
+            cloudAuthError.style.display = 'block';
+          }
+        } else {
+          showToast('🔐 Login Cloud berhasil! Menyinkronkan data...');
+          renderCloudAuthModalState();
+          closeCloudModal();
+        }
+      });
+    }
+
+    if (btnCloudLogout) {
+      btnCloudLogout.addEventListener('click', async () => {
+        if (!cloudSync) return;
+        await cloudSync.signOut();
+        showToast('🚪 Anda telah keluar dari akun Cloud.');
+        renderCloudAuthModalState();
+      });
+    }
+
+    if (btnCloudSyncNow) {
+      btnCloudSyncNow.addEventListener('click', async () => {
+        showToast('🔄 Menyinkronkan dengan Supabase Cloud...');
+        updateCloudStatus('syncing', '☁️ Memeriksa...');
+        await flushPendingCloudSync();
+        const testRes = await supabaseGet('categories');
+        if (testRes) {
+          await loadCategoriesData();
+          await loadGoalsData();
+          await loadHistoryData();
+          await loadAgendasData();
+          todos = await loadTodosData();
+          renderAll();
+          showToast('✅ Supabase Cloud terhubung & tersinkronisasi!');
+        } else {
+          showToast('ℹ️ Supabase offline atau butuh login akun Cloud.');
+        }
+        renderCloudAuthModalState();
+      });
+    }
+
+    // Pulihkan sesi Supabase Auth SEBELUM memuat data dari cloud
+    if (cloudSync) {
+      await cloudSync.initAuth();
+      renderCloudAuthModalState();
+    }
+
     // Register Service Worker for PWA
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('sw.js').catch(err => {
@@ -3047,9 +3168,8 @@
     renderAll();
     switchPage('vision'); // TARGET IMPIAN HALAMAN PERTAMA!
 
-    // Setup Supabase Auth, Realtime & Cloud Auth Modal
+    // Setup Supabase Auth listener & Realtime
     if (cloudSync) {
-      await cloudSync.initAuth();
       cloudSync.onAuthChange(async (session) => {
         renderCloudAuthModalState();
         if (session) {
@@ -3070,115 +3190,6 @@
         showToast('☁️ Koneksi kembali online, perubahan lokal disinkronkan.');
       });
     });
-
-    const cloudModal = document.getElementById('cloud-auth-modal');
-    const cloudStatusBox = document.getElementById('cloud-auth-status-box');
-    const cloudAuthForm = document.getElementById('cloud-auth-form');
-    const cloudAuthLoggedIn = document.getElementById('cloud-auth-logged-in');
-    const cloudAuthUserEmail = document.getElementById('cloud-auth-user-email');
-    const cloudAuthError = document.getElementById('cloud-auth-error');
-    const btnCloseCloudModal = document.getElementById('btn-close-cloud-modal');
-    const btnCloseCloudModalBottom = document.getElementById('btn-close-cloud-modal-bottom');
-    const btnCloudLogout = document.getElementById('btn-cloud-logout');
-    const btnCloudSyncNow = document.getElementById('btn-cloud-sync-now');
-
-    function renderCloudAuthModalState() {
-      const session = cloudSync ? cloudSync.getSession() : null;
-      const online = cloudSync ? cloudSync.isOnline() : false;
-      if (cloudStatusBox) {
-        if (session && session.user) {
-          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.`;
-        } else if (online) {
-          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.`;
-        } else {
-          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.`;
-        }
-      }
-      if (cloudAuthForm && cloudAuthLoggedIn) {
-        if (session && session.user) {
-          cloudAuthForm.style.display = 'none';
-          cloudAuthLoggedIn.style.display = 'flex';
-          if (cloudAuthUserEmail) cloudAuthUserEmail.textContent = session.user.email || '';
-        } else {
-          cloudAuthForm.style.display = 'flex';
-          cloudAuthLoggedIn.style.display = 'none';
-        }
-      }
-    }
-
-    function openCloudModal() {
-      if (!cloudModal) return;
-      if (cloudAuthError) cloudAuthError.style.display = 'none';
-      renderCloudAuthModalState();
-      cloudModal.style.display = 'flex';
-    }
-
-    function closeCloudModal() {
-      if (cloudModal) cloudModal.style.display = 'none';
-    }
-
-    const cloudPill = document.getElementById('cloud-status-pill');
-    if (cloudPill) {
-      cloudPill.addEventListener('click', openCloudModal);
-    }
-    if (btnCloseCloudModal) btnCloseCloudModal.addEventListener('click', closeCloudModal);
-    if (btnCloseCloudModalBottom) btnCloseCloudModalBottom.addEventListener('click', closeCloudModal);
-    if (cloudModal) {
-      cloudModal.addEventListener('click', (e) => {
-        if (e.target === cloudModal) closeCloudModal();
-      });
-    }
-
-    if (cloudAuthForm) {
-      cloudAuthForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!cloudSync) return;
-        const email = document.getElementById('cloud-auth-email')?.value.trim();
-        const password = document.getElementById('cloud-auth-password')?.value || '';
-        if (cloudAuthError) cloudAuthError.style.display = 'none';
-        const res = await cloudSync.signIn(email, password);
-        if (res && res.error) {
-          if (cloudAuthError) {
-            cloudAuthError.textContent = '❌ Login gagal: ' + (res.error.message || 'Periksa email & password.');
-            cloudAuthError.style.display = 'block';
-          }
-        } else {
-          showToast('🔐 Login Cloud berhasil! Menyinkronkan data...');
-          renderCloudAuthModalState();
-          closeCloudModal();
-        }
-      });
-    }
-
-    if (btnCloudLogout) {
-      btnCloudLogout.addEventListener('click', async () => {
-        if (!cloudSync) return;
-        await cloudSync.signOut();
-        showToast('🚪 Anda telah keluar dari akun Cloud.');
-        renderCloudAuthModalState();
-      });
-    }
-
-    if (btnCloudSyncNow) {
-      btnCloudSyncNow.addEventListener('click', async () => {
-        showToast('🔄 Menyinkronkan dengan Supabase Cloud...');
-        updateCloudStatus('syncing', '☁️ Memeriksa...');
-        await flushPendingCloudSync();
-        const testRes = await supabaseGet('categories');
-        if (testRes) {
-          await loadCategoriesData();
-          await loadGoalsData();
-          await loadHistoryData();
-          await loadAgendasData();
-          todos = await loadTodosData();
-          renderAll();
-          showToast('✅ Supabase Cloud terhubung & tersinkronisasi!');
-        } else {
-          showToast('ℹ️ Supabase offline atau butuh login akun Cloud.');
-        }
-        renderCloudAuthModalState();
-      });
-    }
   }
 
   init();

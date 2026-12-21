@@ -478,6 +478,11 @@ body.light-theme .top-navbar {
   padding: 5px 12px;
   border-radius: 20px;
   background: var(--panel-subtle);
+  color: var(--text-main);
+  font-family: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
   border: 1px solid var(--panel-border);
   color: var(--text-muted);
   cursor: pointer;
@@ -3573,10 +3578,13 @@ body.light-theme #mobile-category-tabs .cat-tab {
   }
 
   .cloud-status-pill {
-    padding: 3px 8px;
-    font-size: 0.68rem;
-    gap: 4px;
-    border-radius: 12px;
+    padding: 6px 10px;
+    min-height: 32px;
+    font-size: 0.72rem;
+    gap: 5px;
+    border-radius: 14px;
+    position: relative;
+    z-index: 20;
   }
 
   .cloud-dot {
