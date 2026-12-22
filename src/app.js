@@ -1626,8 +1626,9 @@
   // Render Target Cards Grid (Work Targets / Harapan Kategori)
   function renderTargetsGrid() {
     const scope = getScopeTodos();
-    const targets = scope.filter(t => t.type === 'target');
+    const targets = sortTasksAscending(scope.filter(t => t.type === 'target'));
     if (targets.length === 0) {
+      targetsGrid.innerHTML = '';
       panelTargets.style.display = 'none';
       return;
     }
@@ -1745,6 +1746,15 @@
       </div>
     ` : '';
 
+    const isGeneral = item.type === 'general';
+    const orderNumBadge = (isGeneral && typeof item._displayOrder === 'number')
+      ? `<span class="todo-order-num">${item._displayOrder}.</span>`
+      : '';
+    const moveBtnsHtml = isGeneral ? `
+      <button type="button" class="btn-icon-sm btn-move-up" title="Pindah ke Atas" data-id="${item.id}" aria-label="Naik" ${item._isFirst ? 'disabled' : ''}>▲</button>
+      <button type="button" class="btn-icon-sm btn-move-down" title="Pindah ke Bawah" data-id="${item.id}" aria-label="Turun" ${item._isLast ? 'disabled' : ''}>▼</button>
+    ` : '';
+
     return `
       <div class="todo-item ${isDone ? 'completed' : ''}" data-id="${item.id}">
         <div class="todo-card-top">
@@ -1756,9 +1766,11 @@
               data-id="${item.id}"
               title="${isDone ? 'Tandai belum selesai' : 'Tandai sudah selesai'}"
             >
+            ${orderNumBadge}
             <div class="todo-title">${esc(item.title)}</div>
           </div>
           <div class="todo-actions">
+            ${moveBtnsHtml}
             <button class="btn-icon-sm btn-edit-task" title="Ubah Tugas" data-id="${item.id}" aria-label="Ubah">✏️</button>
             <button class="btn-icon-sm danger btn-delete-task" title="Hapus Tugas" data-id="${item.id}" aria-label="Hapus">🗑️</button>
           </div>
@@ -1768,7 +1780,41 @@
     `;
   }
 
-  let activeJobdeskTab = 'all';
+  let activeJobdeskTab = 'target';
+
+  function sortTasksAscending(list) {
+    return [...list].sort((a, b) => {
+      const ordA = typeof a.order === 'number' ? a.order : (a.createdAt || 0);
+      const ordB = typeof b.order === 'number' ? b.order : (b.createdAt || 0);
+      if (ordA !== ordB) return ordA - ordB;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+  }
+
+  function moveGeneralTask(taskId, direction) {
+    const scopeGeneral = sortTasksAscending(
+      getScopeTodos().filter(t => t.type === 'general')
+    );
+    const idx = scopeGeneral.findIndex(t => t.id === taskId);
+    if (idx === -1) return;
+    const swapIdx = idx + direction;
+    if (swapIdx < 0 || swapIdx >= scopeGeneral.length) return;
+
+    // Tukar posisi
+    const temp = scopeGeneral[idx];
+    scopeGeneral[idx] = scopeGeneral[swapIdx];
+    scopeGeneral[swapIdx] = temp;
+
+    // Simpan urutan eksplisit 1, 2, 3... dan timestamp agar ikut sinkron ke Cloud
+    const nowTs = Date.now();
+    scopeGeneral.forEach((task, i) => {
+      task.order = i + 1;
+      task.updatedAt = nowTs;
+    });
+
+    saveTodosData();
+    renderAll();
+  }
 
   function applyJobdeskSectionFilter() {
     const generalSec = document.getElementById('section-general-jobdesk');
@@ -1780,15 +1826,7 @@
       btn.classList.toggle('active', btn.dataset.jtab === activeJobdeskTab);
     });
 
-    if (activeJobdeskTab === 'all') {
-      if (listPanel) listPanel.style.display = '';
-      if (generalSec) generalSec.style.display = '';
-      if (dailySec) dailySec.style.display = '';
-      if (targetsPanel) {
-        const hasTargets = targetsGrid && targetsGrid.children.length > 0;
-        targetsPanel.style.display = hasTargets ? 'block' : 'none';
-      }
-    } else if (activeJobdeskTab === 'daily') {
+    if (activeJobdeskTab === 'daily') {
       if (listPanel) listPanel.style.display = '';
       if (generalSec) generalSec.style.display = 'none';
       if (dailySec) dailySec.style.display = '';
@@ -1798,9 +1836,20 @@
       if (generalSec) generalSec.style.display = '';
       if (dailySec) dailySec.style.display = 'none';
       if (targetsPanel) targetsPanel.style.display = 'none';
-    } else if (activeJobdeskTab === 'target') {
+    } else {
+      // Default: 'target'
       if (listPanel) listPanel.style.display = 'none';
-      if (targetsPanel) targetsPanel.style.display = 'block';
+      if (targetsPanel) {
+        targetsPanel.style.display = 'block';
+        if (targetsGrid && targetsGrid.children.length === 0) {
+          targetsGrid.innerHTML = `
+            <div class="empty-split-state" style="grid-column: 1 / -1;">
+              <span class="empty-icon">🎯</span>
+              <p>Belum ada target harapan di kategori ini. Klik <strong>＋ Tambah Tugas</strong> lalu pilih jenis <strong>Target</strong>.</p>
+            </div>
+          `;
+        }
+      }
     }
   }
 
@@ -1817,8 +1866,13 @@
       );
     }
 
-    const generalTodos = scopeTodos.filter(t => t.type === 'general');
-    const dailyTodos = scopeTodos.filter(t => t.type === 'daily');
+    const generalTodos = sortTasksAscending(scopeTodos.filter(t => t.type === 'general')).map((t, idx, arr) => ({
+      ...t,
+      _displayOrder: idx + 1,
+      _isFirst: idx === 0,
+      _isLast: idx === arr.length - 1
+    }));
+    const dailyTodos = sortTasksAscending(scopeTodos.filter(t => t.type === 'daily'));
 
     let html = '';
 
@@ -2339,7 +2393,17 @@
       newItem.lastCompletedDate = null;
     }
 
-    todos.unshift(newItem);
+    // Pastikan tugas baru ditaruh di posisi paling bawah (urutan 1, 2, 3...)
+    const sameGroupTasks = todos.filter(t => t.category === category && t.type === type);
+    const maxOrder = sameGroupTasks.reduce((max, t) => {
+      const val = typeof t.order === 'number' ? t.order : 0;
+      return val > max ? val : max;
+    }, sameGroupTasks.length);
+    newItem.order = maxOrder + 1;
+    newItem.updatedAt = Date.now();
+
+    todos.push(newItem);
+    activeJobdeskTab = type;
     saveTodosData();
     syncTodayHistory();
 
@@ -2545,6 +2609,19 @@
         syncTodayHistory();
         renderAll();
       }
+      return;
+    }
+
+    // Move General Task Up / Down
+    const moveUpBtn = e.target.closest('.btn-move-up');
+    if (moveUpBtn) {
+      moveGeneralTask(moveUpBtn.dataset.id, -1);
+      return;
+    }
+
+    const moveDownBtn = e.target.closest('.btn-move-down');
+    if (moveDownBtn) {
+      moveGeneralTask(moveDownBtn.dataset.id, 1);
       return;
     }
 

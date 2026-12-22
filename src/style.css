@@ -4517,10 +4517,10 @@ body {
     display: none;
   }
 
-  /* 3. Segmented Filter Tabs penuh & mudah di-tap jempol */
+  /* 3. Segmented Filter Tabs penuh & mudah di-tap jempol (3 Tab: Target / Harian / Umum) */
   .jobdesk-section-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     width: 100%;
   }
 
@@ -4730,4 +4730,20 @@ body {
 #mobile-category-tabs,
 .mobile-jobdesk-cat-bar .mobile-category-scroll {
   display: none !important;
+}
+
+/* Nomor urut & tombol naik/turun Jobdesk Umum */
+.todo-order-num {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 20px;
+  flex-shrink: 0;
+}
+
+.btn-move-up:disabled,
+.btn-move-down:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+  pointer-events: none;
 }
