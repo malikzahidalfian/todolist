@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <div class="app-layout">
@@ -123,9 +123,9 @@
           </div>
         </div>
         <div class="top-navbar-right">
-          <button type="button" class="cloud-status-pill" id="cloud-status-pill" title="Login &amp; Status Database Cloud Supabase">
+          <button type="button" class="cloud-status-pill" id="cloud-status-pill" title="Login Google &amp; Status Cloud Firebase">
             <span class="cloud-dot" id="cloud-dot"></span>
-            <span id="cloud-status-text">☁️ Supabase</span>
+            <span id="cloud-status-text">☁️ Firebase</span>
           </button>
           <div class="today-date-pill" id="today-date-display"></div>
           <div class="top-navbar-actions">
@@ -854,40 +854,39 @@
       <button type="button" id="mob-btn-categories" style="display:none;"></button>
     </nav>
 
-    <!-- Modal Akun & Sinkronisasi Cloud Supabase -->
+    <!-- Modal Akun & Sinkronisasi Cloud Firebase -->
     <div id="cloud-auth-modal" class="modal-backdrop" style="display: none;">
       <div class="modal-card" style="max-width: 440px;">
         <div class="modal-header">
-          <h3>☁️ Sinkronisasi &amp; Keamanan Cloud</h3>
+          <h3>☁️ Sinkronisasi Cloud Firebase</h3>
           <button type="button" class="btn-close" id="btn-close-cloud-modal">&times;</button>
         </div>
         <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;">
           <div id="cloud-auth-status-box" style="padding: 10px 12px; border-radius: 10px; background: var(--panel-subtle); border: 1px solid var(--panel-border); font-size: 0.92rem;">
-            Memeriksa status koneksi Cloud...
+            Memeriksa status koneksi Firebase...
           </div>
 
           <form id="cloud-auth-form" style="display: flex; flex-direction: column; gap: 10px;">
-            <button type="button" class="btn btn-primary" id="btn-cloud-google-login" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
-              <span>🔵</span> Login dengan Google (Gmail)
+            <button type="button" class="btn btn-primary" id="btn-cloud-google-login" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; font-size: 0.96rem;">
+              <span>🔵</span> Masuk dengan Google (Gmail)
             </button>
-            <div style="text-align: center; font-size: 0.8rem; color: var(--text-muted);">— atau masuk dengan email &amp; password —</div>
-            <div class="form-group" style="margin: 0;">
-              <label for="cloud-auth-email">Email Akun Supabase</label>
-              <input type="email" id="cloud-auth-email" placeholder="contoh@email.com" autocomplete="username" required>
-            </div>
-            <div class="form-group" style="margin: 0;">
-              <label for="cloud-auth-password">Password</label>
-              <input type="password" id="cloud-auth-password" placeholder="••••••••" autocomplete="current-password" required>
+            <div style="text-align: center; font-size: 0.8rem; color: var(--text-muted);">
+              Login sekali dengan Gmail Anda untuk sinkronisasi otomatis di HP &amp; Laptop.
             </div>
             <div id="cloud-auth-error" style="display: none; color: var(--danger); font-size: 0.88rem;"></div>
-            <button type="submit" class="btn btn-primary" id="btn-cloud-login">🔐 Login Cloud Aman</button>
           </form>
 
           <div id="cloud-auth-logged-in" style="display: none; flex-direction: column; gap: 10px;">
             <div style="font-size: 0.9rem; color: var(--text-muted);">
               Masuk sebagai: <strong id="cloud-auth-user-email" style="color: var(--text-main);"></strong>
             </div>
-            <button type="button" class="btn btn-secondary" id="btn-cloud-logout">🚪 Keluar Akun Cloud</button>
+            <button type="button" class="btn btn-secondary" id="btn-cloud-logout">🚪 Keluar Akun Google</button>
+          </div>
+
+          <div style="display: flex; gap: 8px; padding-top: 6px; border-top: 1px solid var(--panel-border);">
+            <button type="button" class="btn btn-secondary" id="btn-export-backup" style="flex: 1;" title="Simpan seluruh data ke file backup .json">📤 Unduh Backup</button>
+            <button type="button" class="btn btn-secondary" id="btn-import-backup" style="flex: 1;" title="Muat data dari file backup .json ke perangkat & Firebase">📥 Impor Backup</button>
+            <input type="file" id="input-import-backup-file" accept=".json,application/json" style="display: none;">
           </div>
 
           <div style="display: flex; gap: 8px; padding-top: 6px; border-top: 1px solid var(--panel-border);">
@@ -902,11 +901,16 @@
     <div id="toast-container" class="toast-container"></div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="qr.js?v=12"></script>
-  <script src="js/utils.js?v=12"></script>
-  <script src="js/sync-merge.js?v=12"></script>
-  <script src="js/cloud-sync.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <!-- Firebase Compat SDK + localForage (Offline IndexedDB) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script src="qr.js?v=14"></script>
+  <script src="js/firebase-config.js?v=14"></script>
+  <script src="js/utils.js?v=14"></script>
+  <script src="js/sync-merge.js?v=14"></script>
+  <script src="js/cloud-sync.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 // Service Worker for To Do List & Target Kerja PWA
-const CACHE_NAME = 'todolist-pwa-v12';
+const CACHE_NAME = 'todolist-pwa-v14';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
+  './js/firebase-config.js',
   './js/utils.js',
   './js/sync-merge.js',
   './js/cloud-sync.js',

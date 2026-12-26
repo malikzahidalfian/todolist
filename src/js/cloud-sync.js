@@ -1,24 +1,61 @@
-// Supabase Cloud Database, Authentication, Realtime & Offline Queue Module
+// Firebase Auth (Google Sign-In + ALLOWED_EMAILS), Cloud Firestore & localForage Fallback
+// Arsitektur Cloud-First + Local Fallback (persis seperti BizManager)
 (function (root) {
   const PENDING_SYNC_KEY = 'todolist_pending_sync_keys';
 
-  function createCloudSync(config) {
-    let supabaseClient = null;
+  function createCloudSync() {
+    const fbCfg = root.TodoFirebaseConfig || {};
+    const firebaseConfig = fbCfg.FIREBASE_CONFIG || null;
+    const allowedEmails = Array.isArray(fbCfg.ALLOWED_EMAILS)
+      ? fbCfg.ALLOWED_EMAILS.map((e) => String(e).trim().toLowerCase())
+      : [];
+
+    let fbApp = null;
+    let auth = null;
+    let db = null;
+    let localStore = null;
+    let currentUser = null;
     let isOnline = false;
-    let currentSession = null;
     let lastError = null;
     let authChangeListeners = [];
     let statusCallback = () => {};
+    let snapshotUnsubscribe = null;
+    let remoteChangeHandler = null;
 
-    function getClient() {
-      if (!supabaseClient && root.supabase && typeof root.supabase.createClient === 'function') {
-        supabaseClient = root.supabase.createClient(config.url, config.key);
-      }
-      return supabaseClient;
+    // Setup localForage (IndexedDB: ToDoListDB) untuk fallback lokal yang aman & kapasitas besar
+    if (root.localforage && typeof root.localforage.createInstance === 'function') {
+      try {
+        localStore = root.localforage.createInstance({
+          name: 'ToDoListDB',
+          storeName: 'app_data'
+        });
+      } catch (_) {}
     }
 
-    function getAuthToken() {
-      return (currentSession && currentSession.access_token) ? currentSession.access_token : config.key;
+    function ensureFirebase() {
+      if (fbApp && auth && db) return true;
+      if (!root.firebase || !firebaseConfig) return false;
+      try {
+        fbApp = root.firebase.apps && root.firebase.apps.length > 0
+          ? root.firebase.app()
+          : root.firebase.initializeApp(firebaseConfig);
+        auth = root.firebase.auth();
+        db = root.firebase.firestore();
+        if (typeof db.enablePersistence === 'function') {
+          db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        }
+        return true;
+      } catch (e) {
+        lastError = e.message || String(e);
+        console.warn('Firebase init error:', e);
+        return false;
+      }
+    }
+
+    function isEmailAllowed(email) {
+      if (!allowedEmails.length) return true;
+      if (!email) return false;
+      return allowedEmails.includes(String(email).trim().toLowerCase());
     }
 
     function getPendingKeys() {
@@ -50,55 +87,171 @@
       statusCallback(status, text);
     }
 
-    async function initAuth() {
-      const client = getClient();
-      if (!client || !client.auth) return null;
+    async function readLocalFallback(key) {
+      if (localStore) {
+        try {
+          const val = await localStore.getItem(key);
+          if (val !== null && val !== undefined) return val;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function writeLocalFallback(key, data) {
+      if (localStore) {
+        try {
+          await localStore.setItem(key, data);
+        } catch (_) {}
+      }
+    }
+
+    function attachRealtimeSnapshot() {
+      if (snapshotUnsubscribe) {
+        try { snapshotUnsubscribe(); } catch (_) {}
+        snapshotUnsubscribe = null;
+      }
+      if (!db || !currentUser || !remoteChangeHandler) return;
       try {
-        const { data } = await client.auth.getSession();
-        currentSession = data ? data.session : null;
-        client.auth.onAuthStateChange((_event, session) => {
-          currentSession = session || null;
+        snapshotUnsubscribe = db
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('data')
+          .onSnapshot(
+            (snapshot) => {
+              isOnline = true;
+              lastError = null;
+              setStatus('connected', '☁️ Live Sync');
+              snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added' || change.type === 'modified') {
+                  if (change.doc.metadata && change.doc.metadata.hasPendingWrites) return;
+                  const payload = change.doc.data();
+                  if (payload && payload.data !== undefined) {
+                    writeLocalFallback(change.doc.id, payload.data);
+                    remoteChangeHandler(change.doc.id, payload.data);
+                  }
+                }
+              });
+            },
+            (err) => {
+              lastError = err && err.message ? err.message : String(err);
+              console.warn('Firestore snapshot error:', lastError);
+            }
+          );
+      } catch (e) {
+        lastError = e.message || String(e);
+      }
+    }
+
+    function toSessionObject(user) {
+      if (!user) return null;
+      return {
+        user: {
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || ''
+        }
+      };
+    }
+
+    async function initAuth() {
+      if (!ensureFirebase()) {
+        setStatus('offline', '☁️ Mode Lokal');
+        return null;
+      }
+
+      // Tangani hasil redirect Google Sign-In (jika mobile memakai redirect)
+      try {
+        await auth.getRedirectResult();
+      } catch (e) {
+        lastError = e.message || String(e);
+      }
+
+      return new Promise((resolve) => {
+        let resolved = false;
+        auth.onAuthStateChanged(async (user) => {
+          if (user && !isEmailAllowed(user.email)) {
+            lastError = `Email ${user.email} tidak terdaftar di ALLOWED_EMAILS.`;
+            await auth.signOut();
+            currentUser = null;
+            isOnline = false;
+            setStatus('auth_required', '🔒 Email Tidak Diizinkan');
+          } else {
+            currentUser = user || null;
+            if (currentUser) {
+              isOnline = true;
+              lastError = null;
+              setStatus('connected', '☁️ Live Sync');
+              attachRealtimeSnapshot();
+            } else {
+              isOnline = false;
+              if (snapshotUnsubscribe) {
+                try { snapshotUnsubscribe(); } catch (_) {}
+                snapshotUnsubscribe = null;
+              }
+              setStatus('auth_required', '🔒 Login Google');
+            }
+          }
+
+          const sessionObj = toSessionObject(currentUser);
+          if (!resolved) {
+            resolved = true;
+            resolve(sessionObj);
+          }
+
           authChangeListeners.forEach((fn) => {
-            try { fn(currentSession); } catch (_) {}
+            try { fn(sessionObj); } catch (_) {}
           });
         });
-      } catch (e) {
-        console.warn('Supabase auth init error:', e.message);
-      }
-      return currentSession;
-    }
-
-    async function signIn(email, password) {
-      const client = getClient();
-      if (!client || !client.auth) {
-        return { error: { message: 'Library Supabase belum termuat (cek koneksi internet).' } };
-      }
-      const res = await client.auth.signInWithPassword({ email, password });
-      if (!res.error && res.data && res.data.session) {
-        currentSession = res.data.session;
-      }
-      return res;
-    }
-
-    async function signInWithGoogle() {
-      const client = getClient();
-      if (!client || !client.auth) {
-        return { error: { message: 'Library Supabase belum termuat (cek koneksi internet).' } };
-      }
-      const redirectTo = root.location && root.location.protocol && root.location.protocol.startsWith('http')
-        ? `${root.location.origin}${root.location.pathname}`
-        : undefined;
-      return await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: redirectTo ? { redirectTo } : {}
       });
     }
 
+    async function signInWithGoogle() {
+      if (!ensureFirebase()) {
+        return { error: { message: 'Firebase belum termuat. Periksa koneksi internet Anda.' } };
+      }
+      try {
+        lastError = null;
+        const provider = new root.firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await auth.signInWithPopup(provider);
+        const user = result && result.user ? result.user : null;
+        if (user && !isEmailAllowed(user.email)) {
+          await auth.signOut();
+          const msg = `Email ${user.email} tidak diizinkan mengakses aplikasi ini.`;
+          lastError = msg;
+          return { error: { message: msg } };
+        }
+        currentUser = user;
+        return { data: { session: toSessionObject(user) }, error: null };
+      } catch (e) {
+        // Jika popup diblokir di browser HP, otomatis fallback ke signInWithRedirect
+        if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+          try {
+            const provider = new root.firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            await auth.signInWithRedirect(provider);
+            return { data: null, error: null };
+          } catch (redirErr) {
+            lastError = redirErr.message || String(redirErr);
+            return { error: { message: lastError } };
+          }
+        }
+        lastError = e && e.message ? e.message : String(e);
+        return { error: { message: lastError } };
+      }
+    }
+
     async function signOut() {
-      const client = getClient();
-      if (!client || !client.auth) return;
-      await client.auth.signOut();
-      currentSession = null;
+      if (snapshotUnsubscribe) {
+        try { snapshotUnsubscribe(); } catch (_) {}
+        snapshotUnsubscribe = null;
+      }
+      if (auth) {
+        await auth.signOut();
+      }
+      currentUser = null;
+      isOnline = false;
+      setStatus('auth_required', '🔒 Login Google');
     }
 
     function onAuthChange(fn) {
@@ -106,203 +259,91 @@
     }
 
     async function fetchKey(key) {
-      const client = getClient();
-      if (client) {
+      if (ensureFirebase() && currentUser) {
         try {
-          const { data: rows, error } = await client
-            .from('app_state')
-            .select('data')
-            .eq('key', key);
+          const snap = await db
+            .collection('users')
+            .doc(currentUser.uid)
+            .collection('data')
+            .doc(key)
+            .get();
 
-          if (error) {
-            const msg = error.message || JSON.stringify(error);
-            lastError = `${error.code || 'ERR'}: ${msg}`;
-            if (error.code === '42501' || /permission|jwt|auth/i.test(msg)) {
-              isOnline = false;
-              setStatus('auth_required', '🔒 Perlu Login Cloud');
+          isOnline = true;
+          lastError = null;
+          setStatus('connected', '☁️ Live Sync');
+
+          if (snap.exists) {
+            const payload = snap.data();
+            if (payload && payload.data !== undefined) {
+              await writeLocalFallback(key, payload.data);
+              return payload.data;
             }
-            console.warn('Supabase select error for', key, lastError);
-            return null;
           }
-
-          isOnline = true;
-          lastError = null;
-          setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
-          if (Array.isArray(rows) && rows.length > 0 && rows[0].data !== undefined) {
-            return rows[0].data;
-          }
-          return null;
         } catch (e) {
-          lastError = e.message;
-          console.warn('Supabase fetch failed for', key, e.message);
-          return null;
+          lastError = e && e.message ? e.message : String(e);
+          console.warn('Firestore fetch failed for', key, lastError);
         }
       }
 
-      try {
-        const token = getAuthToken();
-        const res = await fetch(`${config.url}/rest/v1/app_state?key=eq.${encodeURIComponent(key)}&select=data`, {
-          headers: {
-            'apikey': config.key,
-            'Authorization': `Bearer ${token}`
-          },
-          cache: 'no-store'
-        });
-        if (res.status === 401 || res.status === 403) {
-          isOnline = false;
-          const errText = await res.text().catch(() => '');
-          lastError = `HTTP ${res.status}: ${errText || 'Akses ditolak (cek login / RLS)'}`;
-          setStatus('auth_required', '🔒 Perlu Login Cloud');
-          return null;
-        }
-        if (res.ok) {
-          const rows = await res.json();
-          isOnline = true;
-          lastError = null;
-          setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
-          if (Array.isArray(rows) && rows.length > 0 && rows[0].data !== undefined) {
-            return rows[0].data;
-          }
-        } else {
-          const errText = await res.text().catch(() => '');
-          lastError = `HTTP ${res.status}: ${errText}`;
-        }
-      } catch (e) {
-        lastError = e.message;
-        console.warn('Supabase fetch failed for', key, e.message);
-      }
-      return null;
+      // Fallback ke localForage (IndexedDB)
+      return await readLocalFallback(key);
     }
 
     async function saveKey(key, data) {
-      setStatus('syncing', '☁️ Menyimpan...');
-      const client = getClient();
-      if (client) {
-        try {
-          const { error } = await client
-            .from('app_state')
-            .upsert(
-              { key, data, updated_at: new Date().toISOString() },
-              { onConflict: 'key' }
-            );
+      // Selalu simpan ke localForage dulu agar data lokal tidak pernah hilang
+      await writeLocalFallback(key, data);
 
-          if (error) {
-            const msg = error.message || JSON.stringify(error);
-            lastError = `${error.code || 'ERR'}: ${msg}`;
-            markPendingKey(key);
-            if (error.code === '42501' || /permission|jwt|auth/i.test(msg)) {
-              isOnline = false;
-              setStatus('auth_required', '🔒 Perlu Login Cloud');
-            } else {
-              setStatus('offline', '☁️ Gagal Simpan');
-            }
-            console.warn('Supabase upsert error for', key, lastError);
-            return false;
-          }
-
-          isOnline = true;
-          lastError = null;
-          clearPendingKey(key);
-          setStatus('connected', '☁️ Tersimpan');
-          setTimeout(() => {
-            if (isOnline) {
-              setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
-            }
-          }, 1200);
-          return true;
-        } catch (e) {
-          lastError = e.message;
-          console.warn('Supabase save failed for', key, e.message);
-          markPendingKey(key);
-          setStatus('offline', '☁️ Mode Lokal');
-          return false;
-        }
+      if (!ensureFirebase() || !currentUser) {
+        markPendingKey(key);
+        setStatus('auth_required', '🔒 Login Google');
+        return false;
       }
 
       try {
-        const token = getAuthToken();
-        const res = await fetch(`${config.url}/rest/v1/app_state?on_conflict=key`, {
-          method: 'POST',
-          headers: {
-            'apikey': config.key,
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify({
-            key,
+        setStatus('syncing', '☁️ Menyimpan...');
+        await db
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('data')
+          .doc(key)
+          .set({
             data,
-            updated_at: new Date().toISOString()
-          })
-        });
-        if (res.status === 401 || res.status === 403) {
-          isOnline = false;
-          const errText = await res.text().catch(() => '');
-          lastError = `HTTP ${res.status}: ${errText || 'Akses ditolak (cek login / RLS)'}`;
-          markPendingKey(key);
-          setStatus('auth_required', '🔒 Perlu Login Cloud');
-          return false;
-        }
-        if (res.ok) {
-          isOnline = true;
-          lastError = null;
-          clearPendingKey(key);
-          setStatus('connected', '☁️ Tersimpan');
-          setTimeout(() => {
-            if (isOnline) {
-              setStatus('connected', currentSession ? '☁️ Cloud Aman' : '☁️ Cloud Online');
-            }
-          }, 1200);
-          return true;
-        } else {
-          const errText = await res.text().catch(() => '');
-          lastError = `HTTP ${res.status}: ${errText}`;
-          console.warn('Supabase save HTTP error for', key, lastError);
-        }
+            updatedAt: Date.now()
+          }, { merge: true });
+
+        isOnline = true;
+        lastError = null;
+        clearPendingKey(key);
+        setStatus('connected', '☁️ Tersimpan');
+        setTimeout(() => {
+          if (isOnline && currentUser) {
+            setStatus('connected', '☁️ Live Sync');
+          }
+        }, 1000);
+        return true;
       } catch (e) {
-        lastError = e.message;
-        console.warn('Supabase save failed for', key, e.message);
+        lastError = e && e.message ? e.message : String(e);
+        console.warn('Firestore save failed for', key, lastError);
+        markPendingKey(key);
+        setStatus('offline', '☁️ Mode Lokal');
+        return false;
       }
-      markPendingKey(key);
-      setStatus('offline', '☁️ Mode Lokal');
-      return false;
     }
 
     function subscribeRealtime(onRemoteChange) {
-      const client = getClient();
-      if (!client) return;
-      try {
-        client
-          .channel('app_state_realtime')
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'app_state' },
-            (payload) => {
-              const row = payload.new;
-              if (!row || !row.key || row.data === undefined) return;
-              onRemoteChange(row.key, row.data);
-            }
-          )
-          .subscribe((status) => {
-            if (status === 'SUBSCRIBED') {
-              isOnline = true;
-              setStatus('connected', currentSession ? '☁️ Live Sync Aman' : '☁️ Live Sync');
-            }
-          });
-      } catch (e) {
-        console.warn('Supabase realtime init error:', e);
-      }
+      remoteChangeHandler = onRemoteChange;
+      attachRealtimeSnapshot();
     }
 
     return {
       setStatusHandler: (fn) => { statusCallback = fn; },
       initAuth,
-      signIn,
+      signIn: async () => ({ error: { message: 'Gunakan tombol Masuk dengan Google.' } }),
       signInWithGoogle,
       signOut,
       onAuthChange,
-      getSession: () => currentSession,
-      isOnline: () => isOnline,
+      getSession: () => toSessionObject(currentUser),
+      isOnline: () => isOnline && !!currentUser,
       getLastError: () => lastError,
       getPendingKeys,
       clearPendingKey,

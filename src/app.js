@@ -217,13 +217,8 @@
     } catch (_) {}
   }
 
-  // --- Supabase Cloud Database Integration (delegated to src/js/cloud-sync.js) ---
-  const SUPABASE_CONFIG = {
-    url: 'https://xhnnwldeamzlcizjrhbo.supabase.co',
-    key: 'sb_publishable_iDzs7Ufe5UY1mTlUmvAHaA_bQQhGpH0'
-  };
-
-  const cloudSync = CloudSyncModule ? CloudSyncModule.createCloudSync(SUPABASE_CONFIG) : null;
+  // --- Firebase Cloud Database & Google Auth Integration (delegated to src/js/cloud-sync.js) ---
+  const cloudSync = CloudSyncModule ? CloudSyncModule.createCloudSync() : null;
   let isRemoteSyncInProgress = false;
 
   function updateCloudStatus(status, text) {
@@ -3233,11 +3228,9 @@
       const errLine = lastErr ? `<div style="margin-top:6px;font-size:0.8rem;color:var(--danger);word-break:break-word;">Detail error: ${esc(lastErr)}</div>` : '';
       if (cloudStatusBox) {
         if (session && session.user) {
-          cloudStatusBox.innerHTML = `✅ <strong>Cloud Terautentikasi</strong> &mdash; Data terlindungi akun Anda.${statsLine}${errLine}`;
-        } else if (online) {
-          cloudStatusBox.innerHTML = `☁️ <strong>Terhubung ke Supabase</strong> (Belum login). Login agar data terlindungi dengan RLS aman.${statsLine}${errLine}`;
+          cloudStatusBox.innerHTML = `✅ <strong>Firebase Cloud Aktif</strong> &mdash; Data otomatis tersinkronisasi di HP &amp; Laptop.${statsLine}${errLine}`;
         } else {
-          cloudStatusBox.innerHTML = `📴 <strong>Mode Lokal / Perlu Login</strong> &mdash; Data tetap aman tersimpan di perangkat ini.${statsLine}${errLine}`;
+          cloudStatusBox.innerHTML = `🔒 <strong>Belum Login Google</strong> &mdash; Masuk dengan Gmail agar data otomatis sinkron di semua perangkat.${statsLine}${errLine}`;
         }
       }
       if (cloudAuthForm && cloudAuthLoggedIn) {
@@ -3307,9 +3300,13 @@
         const res = await cloudSync.signInWithGoogle();
         if (res && res.error) {
           if (cloudAuthError) {
-            cloudAuthError.textContent = '❌ Login Google belum aktif di Supabase: ' + (res.error.message || 'Aktifkan Provider Google di Supabase Dashboard.');
+            cloudAuthError.textContent = '❌ Login Google gagal: ' + (res.error.message || 'Coba lagi.');
             cloudAuthError.style.display = 'block';
           }
+        } else if (res && res.data && res.data.session) {
+          showToast('🔐 Login Google berhasil! Menyinkronkan data...');
+          renderCloudAuthModalState();
+          closeCloudModal();
         }
       });
     }
@@ -3403,6 +3400,88 @@
           showToast(`❌ Gagal sinkron ke Cloud. ${errMsg ? esc(errMsg.slice(0, 90)) : 'Cek koneksi / login.'}`, 'toast-warning');
         }
         renderCloudAuthModalState();
+      });
+    }
+
+    // Export & Import Backup JSON (memudahkan pindah data antar domain / perangkat)
+    const btnExportBackup = document.getElementById('btn-export-backup');
+    const btnImportBackup = document.getElementById('btn-import-backup');
+    const inputImportBackupFile = document.getElementById('input-import-backup-file');
+
+    if (btnExportBackup) {
+      btnExportBackup.addEventListener('click', () => {
+        const backupPayload = {
+          exportedAt: new Date().toISOString(),
+          todos,
+          categories,
+          goals: { goals, customQuote, currentQuoteIndex },
+          agendas,
+          history: historyData
+        };
+        const jsonStr = JSON.stringify(backupPayload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `todolist-backup-${getTodayDateStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`📤 Backup diunduh! (${todos.length} tugas, ${categories.length} kategori)`);
+      });
+    }
+
+    if (btnImportBackup && inputImportBackupFile) {
+      btnImportBackup.addEventListener('click', () => {
+        inputImportBackupFile.value = '';
+        inputImportBackupFile.click();
+      });
+
+      inputImportBackupFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+
+          if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+            categories = parsed.categories;
+          }
+          if (Array.isArray(parsed.todos)) {
+            todos = parsed.todos;
+          }
+          if (parsed.goals && Array.isArray(parsed.goals.goals)) {
+            goals = parsed.goals.goals;
+            customQuote = parsed.goals.customQuote || '';
+            currentQuoteIndex = parsed.goals.currentQuoteIndex || 0;
+          } else if (Array.isArray(parsed.goals)) {
+            goals = parsed.goals;
+          }
+          if (Array.isArray(parsed.agendas)) {
+            agendas = parsed.agendas;
+          }
+          if (parsed.history && typeof parsed.history === 'object') {
+            historyData = parsed.history;
+          }
+
+          autoRegisterCategoriesFromTodos();
+          if (!categories.some(c => c.name === selectedCategory) && categories[0]) {
+            selectedCategory = categories[0].name;
+          }
+
+          // Simpan ke local & upload langsung ke Firebase Cloud
+          await saveCategoriesData();
+          await saveTodosData();
+          await saveGoalsData();
+          await saveAgendasData();
+          await saveHistoryData();
+          renderAll();
+          renderCloudAuthModalState();
+          showToast(`✅ Berhasil impor ${todos.length} tugas & ${categories.length} kategori ke Firebase!`);
+        } catch (err) {
+          showToast('❌ File backup tidak valid: ' + esc(err.message), 'toast-warning');
+        }
       });
     }
 
